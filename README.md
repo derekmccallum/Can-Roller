@@ -1,210 +1,190 @@
 # Can-Roller
 
-Motorised rack device to roll up to 12 drink cans in unison for filming purposes
+A motorised belt-driven rack that rolls up to 12 drink cans in unison, so they can be filmed turning through a full revolution. An Arduino drives two stepper motors, and planned runs stop only when the can label is back at the face it started on.
+
+**Current firmware:** [`can-roller-v6.ino`](can-roller-v6.ino). Earlier versions (v1–v5) are kept as historical snapshots (see [Version history](#version-history)).
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Hardware](#hardware)
+- [Controls](#controls)
+- [Wiring notes](#wiring-notes)
+- [Motion maths](#motion-maths)
+- [DRV8825 current setting](#drv8825-current-setting)
+- [Potentiometer filter](#potentiometer-filter)
+- [Version history](#version-history)
+- [Repository contents](#repository-contents)
+- [License](#license)
+
+## Quick start
+
+1. Assemble the hardware and wiring below, and set the DRV8825 jumpers and Vref.
+2. Open `can-roller-v6.ino` in the Arduino IDE (board: *Arduino Uno*) and upload it. The sketch uses only `Arduino.h`; no libraries to install. `arduino-cli` works too.
+3. Set the **CAN SIZE** switch to match the cans being rolled.
+4. Set **SPEED** and **RUNTIME**, then press **START**.
 
 ## Hardware
 
-- 1 x Arduino CNC shield v3 with DRV8825 motor drivers
-- 1 x Elegoo Uno R3
-- 2 x HANPOSE 17HS4401-S 40mm Nema 17 Stepper Motor 42 Motor 42BYGH 1.7A 40N.cm 4-lead Motor
-- 2 x Machifit GT2 Timing Pulley 20 Teeth Synchronous Wheel Inner Diameter 5mm for 6mm Width Belt
-- 4 x GT2 Idler Pulley 20 Teeth
-- 2 x GT2 2mm Pitch 6mm Width Closed Loop Synchronous Timing Belt 750 teeth 1500mm
+| Qty | Part |
+|----:|------|
+| 1 | Elegoo Uno R3 |
+| 1 | Arduino CNC Shield v3 |
+| 2 | DRV8825 stepper drivers |
+| 2 | HANPOSE 17HS4401-S NEMA 17 stepper motor (1.7 A, 40 N·cm, 4-lead) |
+| 2 | Machifit GT2 timing pulley, 20 teeth, 5 mm bore, 6 mm belt |
+| 4 | GT2 idler pulley, 20 teeth |
+| 2 | GT2 closed-loop timing belt, 2 mm pitch, 6 mm wide, 750 teeth (1500 mm) |
+| 2 | Potentiometers (SPEED, RUNTIME), each with a 1.5 kΩ resistor and 100 nF ceramic capacitor for filtering |
+| 2 | Momentary push buttons (START, REVERSE) |
+| 1 | 3-position centre-off switch (CAN SIZE) |
+| 1 | 12 V power supply for the CNC shield |
 
-## Control Input Features
+The base plate (`can roller base.dxf`) and 3D-printed parts (`3d_printed_parts/`) are included in this repo.
 
-| Feature | Ver | IO Pin | Description | Wiring |
-|---------|----|--------|-------------|--------|
-| START button | v1 | A0 | If idle: start run (planned 5s total). If running: cancel and ramp down smoothly from current speed, then stop | Buttons wired to GND, use INPUT_PULLUP (pressed = LOW) |
-| REVERSE button | v1 | A1 | Toggles travel direction | Buttons wired to GND, use INPUT_PULLUP (pressed = LOW) |
-| SPEED pot | v1 | A2 | Sets cruise step rate | 5V → end, A2 → wiper, GND → other end |
-| RUNTIME pot | v2 | A3 | Sets run time | 5V → end, A3 → wiper, GND → other end |
-| CAN SIZE switch | v6 | A4/A5 | Selects can diameter for position-aligned stop, or disables alignment entirely. Centre = 400 ml standard (66.04 mm). A4 = 250 ml slim (53 mm). A5 = time-based stop (no rotation alignment, v5 behaviour) | 3-position centre-off switch, common to GND |
+> **Note:** An ESP32 paired with TMC2209 stepper drivers would be a better platform than the Arduino Uno / CNC Shield / DRV8825 combination used here. The TMC2209 offers much quieter operation (StealthChop), UART-configurable current and microstepping (no Vref trimmer or MS jumpers), and interpolation to 256 microsteps, while the ESP32 brings a faster CPU, hardware timers/RMT for jitter-free step generation, and built-in Wi-Fi/Bluetooth. This may be implemented in a future version.
 
-## File Versions
-| File - Version | Description |
-|--------------|--------------------|
-| can-roller-v1.ino | UNO + CNC Shield V3 + (2x) DRV8825<br>- START button (A0):<br>&nbsp;&nbsp;&nbsp;&nbsp;* if idle: start run (according to set runtime)<br>&nbsp;&nbsp;&nbsp;&nbsp;* if running: cancel and ramp down smoothly from CURRENT speed, then stop<br>- REVERSE button (A1): toggles direction for NEXT run only<br>- SPEED pot (A2): read once at start, sets cruise steps/sec (no mid-run updates)<br>- Soft start/stop: 0.5s ramp up / 0.5s ramp down<br>- DDS/phase-accumulator stepping (smooth, low jitter)<br>Buttons wired to GND, using INPUT_PULLUP (pressed = LOW) |
-| can-roller-v2.ino | **New Feature: Variable Runtime Control**<br>- Added **RUNTIME pot** on analog pin **A3** for adjustable run duration (3-10 seconds)<br>- Runtime is read and latched when START button is pressed<br>- Replaces fixed 8-second duration from Version 1<br><br>**Hardware Change:**<br>- Add potentiometer to A3 (wired same as other pots: 5V → end, A3 → wiper, GND → other end)<br><br>**Control Summary:**<br>**A0**: START button - starts run or cancels mid-run<br>**A1**: REVERSE button - toggles direction for next run<br>**A2**: SPEED pot - read once at start, sets cruise (1000-9500 steps/sec)<br>**A3**: RUNTIME pot - sets run duration (3-10 seconds) ⭐ NEW<br><br>All other features unchanged: 0.5s soft start/stop, DDS stepping, smooth cancellation. |
-| can-roller-v3.ino | **New Feature: Cruise speed variation during runtime**<br>1. Multi-Layer Noise Filtering:<br>Implemented moving average filter (5 samples) - smooths out electrical noise spikes<br>Rate limiting (2000 steps/sec² max change) - prevents sudden jerks from pot movements<br>Periodic sampling (every 50ms) - reduces ADC noise impact.<br><br>2. How It Works:<br>Raw Pot → Moving Average → Rate Limiter → Motor Speed<br>  (noisy)    (smoothed)      (gradual)     (smooth)<br><br>**Control Summary:**<br>**A0**: START button - starts run or cancels mid-run<br>**A1**: REVERSE button - toggles direction for next run<br>**A2**: SPEED pot - sets cruise (1000-9500 steps/sec)<br>**A3**: RUNTIME pot - sets run duration (3-10 seconds)<br><br>All other features unchanged: 0.5s soft start/stop, DDS stepping, smooth cancellation. |
-| can-roller-v4.ino | **New Feature: Dynamic reverse while running**<br>- REVERSE button behavior updated on **A1**:<br>&nbsp;&nbsp;&nbsp;&nbsp;* If idle: toggles direction for the next run only<br>&nbsp;&nbsp;&nbsp;&nbsp;* If running: performs normal ramp-down, toggles direction, waits a defined period, then restarts with normal ramp-up<br>- START button behavior unchanged: start when idle, graceful cancel when running<br>- SPEED (A2) and RUNTIME (A3) behavior unchanged from v3<br><br>Maintains soft start/stop profile and DDS stepping while adding in-run direction change handling. |
-| can-roller-v5.ino | **Hardware alignment: X-only step and direction drive**<br>- Keeps v4 behavior, including dynamic reverse while running<br>- Drives only **X_STEP** and **X_DIR** in software<br>- Leaves **A_STEP** and **A_DIR** unconfigured because the CNC shield jumper electrically ties A to X<br>- Prevents the Arduino from driving two tied output pins at different levels during STEP/DIR changes. |
-| can-roller-v6.ino | **New Feature: Position-aligned stop with 3-position can size selector**<br>- Keeps v5 X-only drive behavior<br>- Counts emitted step pulses and stops planned runs after a whole number of selected-can rotations, so the front label should return to its starting face<br>- Adds a 3-position can size selector on **A4/A5**:<br>&nbsp;&nbsp;&nbsp;&nbsp;* Centre/open: 400 ml standard can, 66.04 mm diameter — position-aligned stop<br>&nbsp;&nbsp;&nbsp;&nbsp;* A4 closed to GND: 250 ml slim can, 53 mm diameter — position-aligned stop<br>&nbsp;&nbsp;&nbsp;&nbsp;* A5 closed to GND: time-based stop, no rotation alignment (identical to v5 behaviour)<br>- RUNTIME and SPEED choose a minimum planned amount of motion; the sketch rounds that up to the next whole can rotation count for the selected diameter (disabled in A5 position)<br>- Mid-run REVERSE preserves the original START position reference: it ramps down, changes direction, then resumes the same planned run and stops on a whole-can-rotation boundary relative to the original label position<br>- Slim can (A4) uses a 1.0 s ramp instead of 0.5 s to prevent belt slip at high speed; tunable via **RAMP_MS_SLIM**<br><br>This is the current version when using the A-to-X slave jumper wiring described below. |
-<img width="1038" alt="CNC Shield v3" src="https://europe1.discourse-cdn.com/arduino/original/4X/c/f/9/cf988326f7e0baaa42da84e9b4440201e97f966a.jpeg" />
+## Controls
 
-## Power & step config
+| Control | Pin | Function |
+|---------|-----|----------|
+| START button | A0 | **Idle:** start a run. **Running:** cancel; ramps down smoothly from the current speed and stops (not position-aligned). |
+| REVERSE button | A1 | **Idle:** toggle direction for the next run. **Running:** ramp down, flip direction, pause 130 ms, ramp back up, then finish the run on a whole-rotation boundary relative to the original START position. |
+| SPEED pot | A2 | Cruise step rate, 1000–9500 steps/s. Read continuously during a run (filtered, so it can be adjusted mid-run). |
+| RUNTIME pot | A3 | Minimum run time, 3–10 s. Read once when START is pressed. |
+| CAN SIZE switch | A4 / A5 | Centre: 400 ml standard can (66.04 mm), position-aligned stop. A4 to GND: 250 ml slim can (53 mm), position-aligned stop. A5 to GND: time-based stop, no alignment. |
 
-12V: 1/8 micro-stepping
-Set jumpers MS1 ON, MS2 ON, MS3 OFF → 1600 steps/rev
+**Wiring:** buttons and switch contacts go between the pin and GND (`INPUT_PULLUP`, pressed = LOW). Pots go 5 V → one end, wiper → pin (via the filter below), GND → other end. The CAN SIZE switch common goes to GND.
 
-	• DRV8825 @ 1/8 microstepping ⇒ 1600 steps/rev (200 × 8)
-	• Can diameter is selected in v6: 53.00 mm slim (A4), 66.04 mm standard (centre), or time-based stop / no alignment (A5)
-	• GT2 pitch = 2 mm ⇒ belt travel per motor rev = 2 × teeth (mm)
-	• Ideal no-slip rolling (and cans are constrained from translating)
-	• The 250 ml slim can is lighter and sits with less belt contact force; at high speed settings
-	  it slips ~3 mm during ramp-up before gripping. The sketch uses RAMP_MS_SLIM = 1000 ms
-	  (vs RAMP_MS = 500 ms for all other sizes) to halve the peak acceleration and eliminate the
-	  slip. Increase RAMP_MS_SLIM further if a shortfall reappears after belt wear or retensioning.
+### How a planned run works
 
-Motor speed from step rate (independent of pulley teeth):
-	• At 1000 steps/s: motor = 1000/1600 = 0.625 rps
-	• At 9500 steps/s: motor = 9500/1600 = 5.9375 rps
+SPEED and RUNTIME together set a *minimum* amount of motion. In the standard and slim positions, the sketch rounds that up to the next whole number of can rotations for the selected diameter. It counts the step pulses it actually emits, so the label ends where it began. Rotation count is tracked as a signed position, so a mid-run reverse still ends on a whole rotation of the original START position.
 
-Belt speed = motor_rps × (2×teeth)
-Can speed (rev/s) = belt_speed / 207.35
- 
-A slave to X
-	• Place a jumper on A → X
+The slim can uses a longer 1.0 s ramp (`RAMP_MS_SLIM`) instead of 0.5 s (`RAMP_MS`). The lighter can slips about 3 mm during a fast ramp-up otherwise. If a shortfall reappears after belt wear or retensioning, increase `RAMP_MS_SLIM`.
 
-This electrically connects:
-	• A_STEP → X_STEP
-	• A_DIR  → X_DIR
+## Wiring notes
 
-So:
-	• Both motors receive the same STEP and DIR signals
-	• Arduino code only needs to drive X
-	• A direction reversed owing to mounting
+<img width="600" alt="CNC Shield v3" src="https://europe1.discourse-cdn.com/arduino/original/4X/c/f/9/cf988326f7e0baaa42da84e9b4440201e97f966a.jpeg" />
 
-## DRV8825 Current Setting
-### Configuration:
-#### Stepper Motor: HANPOSE 17HS4401-S
-• Rated Current: 1.7A per phase<br>
-• Holding Torque: 40 N·cm (0.4 N·m)<br>
-• Type: 4-lead bipolar<br>
+**Microstepping (both drivers):** MS1 ON, MS2 ON, MS3 OFF = 1/8 step → 200 × 8 = **1600 steps/rev**, on a 12 V supply.
 
-#### DRV8825 Driver:
-Vref measured (from pot centre arm to Gnd): 0.7V<br>
-Current sense resistors: 0.1Ω (standard on most DRV8825 boards)
+**Second motor (A slaved to X):** place a jumper from **A → X** on the CNC shield. This ties `A_STEP` to `X_STEP` and `A_DIR` to `X_DIR`, so both motors receive identical signals and the Arduino only drives X. The sketch deliberately leaves `A_STEP` and `A_DIR` unconfigured; driving both tied pins from the Arduino would put two outputs at different levels on the same net. The second motor turns the opposite way because of how it is mounted, so no extra code is needed.
 
-### Calculated Current Output:
-Using the DRV8825 formula:<br>
-Current Limit = Vref / (8 × Rs)<br>
-Where:<br>
-• Vref = 0.7V (your measurement)<br>
-• Rs = 0.1Ω (sense resistor value)<br>
+## Motion maths
 
-Current = 0.7V / (8 × 0.1Ω) = 0.875A
+Cans roll without slipping and are constrained from translating, so can rotation is belt travel divided by can circumference.
 
-### Analysis:
-✅ Safe Configuration
-The motor is rated for 1.7A, and we're running it at 0.875A (≈51% of rated current).<br>
-Pros:<br>
-• Motors run cooler<br>
-• Reduced risk of overheating<br>
-• Longer motor life<br>
-• Adequate torque for most applications<br>
+```
+steps per motor rev  = 200 × 8                    = 1600
+belt travel per rev  = 2 mm × pulley teeth        = 40 mm (20T) / 48 mm (24T)
+motor rev/s          = step rate / 1600
+belt speed (mm/s)    = motor rev/s × belt travel per rev
+can circumference    = π × diameter               = 207.5 mm (66.04 mm) / 166.5 mm (53 mm)
+can rev/s            = belt speed / can circumference
+```
 
-Cons:<br>
-• Not using full torque potential<br>
-• May skip steps under heavy load<br>
+The sketch uses `PULLEY_TEETH = 20`. If you fit 24T pulleys, update that constant, as the position-aligned stop depends on it.
 
-### Current Setting Options:
-#### Option 1: Keep Current Setting (Recommended for your application)
-Vref = 0.7V → 0.875A
+Resulting can speeds across the SPEED range:
 
-Good for belt-driven systems with moderate load<br>
-Cooler operation<br>
-Rolling cans shouldn't require full torque
+| Pulley | Can | 1000 steps/s | 9500 steps/s |
+|--------|-----|--------------|--------------|
+| 20T | 66.04 mm standard | 7.2 RPM (8.30 s/rev) | 68.7 RPM (0.87 s/rev) |
+| 20T | 53 mm slim | 9.0 RPM (6.66 s/rev) | 85.6 RPM (0.70 s/rev) |
+| 24T | 66.04 mm standard | 8.7 RPM (6.92 s/rev) | 82.4 RPM (0.73 s/rev) |
+| 24T | 53 mm slim | 10.8 RPM (5.55 s/rev) | 102.7 RPM (0.58 s/rev) |
 
-#### Option 2: Increase to 70% rated current
-Target: 1.19A<br>
-Vref = Current × 8 × Rs<br>
-Vref = 1.19 × 8 × 0.1 = 0.952V<br>
-Adjust pot to 0.95V for more torque reserve<br>
+## DRV8825 current setting
 
-#### Option 3: Maximum safe current (80% rated)<br>
-Target: 1.36A<br>
-Vref = 1.36 × 8 × 0.1 = 1.088V<br>
-Adjust pot to ≈1.1V for maximum torque<br>
+The DRV8825 chopper current limit is set by the Vref trimpot and the board's sense resistors:
 
-Warning: Motors will run hotter<br>
-May need heatsinks or active cooling<br>
+```
+I_limit = Vref / (5 × R_sense)
+```
 
-### Recommended Setting for this application:
-Keep at 0.7V (0.875A) unless we experience:<br>
-• Belt slipping under load<br>
-• Motors skipping steps<br>
-• Insufficient torque to move cans smoothly<br>
+On standard DRV8825 boards `R_sense` = 0.100 Ω, which gives **I_limit = 2 × Vref**. Check the resistor marking on your boards: if they read `R200` (0.2 Ω) the figure is half as much. (The `Vref / (8 × R_sense)` formula is for the A4988, not the DRV8825.)
 
-If you need more torque, increase to 0.85-0.95V (1.06-1.19A) and monitor motor temperature.
+| | |
+|---|---|
+| Motor | HANPOSE 17HS4401-S, 1.7 A/phase, 40 N·cm |
+| Measured Vref | 0.7 V (multimeter between the trimpot's metal top and GND) |
+| Resulting limit | 0.7 V ÷ (5 × 0.1 Ω) = **1.4 A** (about 82 % of rated) |
 
-### How to Adjust (if needed):
-Power off system<br>
-Locate tiny potentiometer on DRV8825<br>
-Connect multimeter:<br>
-Black probe → GND<br>
-Red probe → metal screwdriver touching pot wiper<br>
+### Choosing a setting
 
-Power on (no motor movement needed)<br>
-Turn pot slowly while monitoring voltage<br>
-Clockwise = increase, Counter-clockwise = decrease<br>
-Power off before removing multimeter<br>
+| Target | Vref (0.1 Ω) | Notes |
+|--------|-------------|-------|
+| 70 % of rated (1.19 A) | 0.60 V | Cooler running; try first if the motors get hot |
+| 80 % of rated (1.36 A) | 0.68 V | Close to the current 0.7 V setting; this is the practical upper limit without extra cooling |
+| 100 % of rated (1.7 A) | 0.85 V | Do not exceed; needs a heatsink and fan, and the motor will be very hot |
 
-### Temperature Check:
-After running for 5-10 minutes, motors should be:<br>
-• Warm to touch: Normal (40-50°C)<br>
-• Hot but holdable (2+ seconds): Acceptable (50-70°C)<br>
-• Too hot to hold: Too high (>70°C) - reduce current<br>
+**0.7 V is a good setting for this build.** Only raise it if the belts slip or the motors skip steps under load, and then only in small steps while monitoring motor temperature. Rolling cans do not need much torque.
 
-Your 0.7V setting should keep motors comfortably warm, not hot.
+### Adjusting Vref
 
-## Potentiometer Filter
-Hardware fix for noisy analog potentiometer.
+1. Power off.
+2. Connect the multimeter: black probe → GND, red probe → the metal top of the trimpot (touch with the probe or a screwdriver).
+3. Power on (the motors do not need to move) and turn the trimpot slowly: clockwise increases, counter-clockwise decreases.
+4. Power off before removing the multimeter.
 
-### Connection order:
-1. Pot wiper → one leg of 1kΩ resistor<br>
-2. Other leg of 1kΩ resistor → splits to:<br>
-   • Arduino pin A2 / A3<br>
-   • One leg of 100nF capacitor<br>
-3. Other leg of 100nF capacitor → GND<br>
+### Temperature check
 
-The junction point (where the resistor, Ax, and capacitor meet) is key - that's where the filtered signal sits.
-![Pot Filter Circuit](pot-filter.png)
+After 5–10 minutes of running, the motors should feel:
 
-We're actually using 1.5kΩ resistor which is fine.<br>
+- Warm (40–50 °C): normal
+- Hot but holdable for 2 s or more (50–70 °C): acceptable
+- Too hot to hold (> 70 °C): reduce Vref
 
-### Why This Works:
-• The capacitor forms a low-pass filter that removes high-frequency electrical noise<br>
-• The code already averages 10 samples, so the capacitor won't make the response too sluggish<br>
-• Ceramic caps are non-polarized, so orientation doesn't matter<br>
+## Potentiometer filter
 
-### What's the Point of the 1kΩ Resistor?
-• Creates a Proper Low-Pass Filter:<br>
-• The resistor + capacitor form an RC low-pass filter with a specific cutoff frequency:<br>
-• Cutoff frequency = 1 / (2π × R × C)<br>
+Noise on the SPEED and RUNTIME pot inputs is reduced with an RC low-pass filter on each pot (A2 and A3).
 
-### With 1kΩ and 100nF: ~1.6 kHz cutoff
-This blocks noise above 1.6 kHz while passing your slow pot movements
+![Pot filter circuit](pot-filter.png)
 
-### Why It's Better Than Capacitor Alone:
-Prevents ADC Input Loading: The capacitor directly on the ADC input can cause issues because the Arduino's ADC has internal resistance (~10kΩ). The 1kΩ resistor isolates this.<br>
-More Predictable Filtering: Without the resistor, the filter behavior depends on the pot position (pot resistance varies as you turn it). The 1kΩ makes filtering consistent.<br>
-Reduces High-Frequency Noise: The resistor limits current spikes when the cap charges/discharges, providing cleaner filtering.<br>
+1. Pot wiper → one leg of the resistor.
+2. Other resistor leg → the Arduino pin (A2 or A3) **and** one leg of the capacitor.
+3. Other capacitor leg → GND.
 
+The junction of the resistor, Arduino pin, and capacitor is where the filtered signal sits. Ceramic capacitors are non-polarised, so orientation doesn't matter.
 
-## Appendix
-### Pulley Specs
+Cutoff frequency = 1 / (2π × R × C). With 100 nF:
 
-20T pulley
-Belt per rev: 40 mm
+| R | Cutoff |
+|---|--------|
+| 1 kΩ | ~1.6 kHz |
+| 1.5 kΩ (fitted) | ~1.06 kHz |
 
-	• 1000 steps/s
-		○ Belt speed: 0.625 × 40 = 25.0 mm/s
-		○ Can speed: 25.0 / 207.35 = 0.1206 rps = 7.23 RPM
-		○ Time per turn: 8.29 s/rev
-	• 9500 steps/s
-		○ Belt speed: 5.9375 × 40 = 237.5 mm/s
-		○ Can speed: 237.5 / 207.35 = 1.1454 rps = 68.73 RPM
-		○ Time per turn: 0.873 s/rev
+**Why a resistor as well as a capacitor?**
 
-24T pulley
-Belt per rev: 48 mm
+- It makes the filter behave consistently; with a capacitor alone the cutoff would depend on the pot's position.
+- It isolates the capacitor from the ADC input, which has its own source-impedance limits.
+- It limits the current when the capacitor charges and discharges.
 
-	• 1000 steps/s
-		○ Belt speed: 0.625 × 48 = 30.0 mm/s
-		○ Can speed: 30.0 / 207.35 = 0.1447 rps = 8.68 RPM
-		○ Time per turn: 6.91 s/rev
-	• 9500 steps/s
-		○ Belt speed: 5.9375 × 48 = 285.0 mm/s
-		○ Can speed: 285.0 / 207.35 = 1.3745 rps = 82.47 RPM
-		○ Time per turn: 0.728 s/rev
+The sketch also filters in software: an 8-sample moving average and a rate limiter (max 3000 steps/s² change) on the SPEED reading, so the filter does not make the response sluggish.
+
+## Version history
+
+Each version is a separate sketch in this repo. Use v6 unless you specifically need an older behaviour.
+
+| Version | What changed |
+|---------|--------------|
+| v1 | UNO + CNC Shield + 2× DRV8825. START (run or graceful cancel), REVERSE (direction for next run), SPEED pot read once at start. 0.5 s soft start/stop, DDS (phase-accumulator) stepping. Fixed 8 s run. |
+| v2 | Added RUNTIME pot on A3 (3–10 s, latched at START). |
+| v3 | Live cruise-speed changes during a run: 5-sample moving average, rate limiting, and 50 ms sampling to filter pot noise. |
+| v4 | REVERSE during a run: ramp down, flip direction, wait, ramp back up. |
+| v5 | Drives only `X_STEP`/`X_DIR` to suit the A→X shield jumper (avoids driving two tied pins). |
+| **v6** | Position-aligned stops via CAN SIZE switch (A4/A5). Counts emitted step pulses and rounds the planned motion up to whole can rotations; mid-run reverse preserves the original START reference. Longer ramp for slim cans. A5 position keeps v5's time-based stop. |
+
+## Repository contents
+
+| Path | Description |
+|------|-------------|
+| `can-roller-v6.ino` | Current firmware |
+| `can-roller-v1.ino` … `v5.ino` | Earlier firmware versions |
+| `can roller base.dxf` | Base plate drawing |
+| `3d_printed_parts/` | `.skp` (SketchUp) and `.stl` files: chassis halves (53 mm and 66 mm cans), end wheel, anchor plate and guide, belt guide |
+| `pot-filter.png` | Pot filter schematic |
+
+## License
+
+MIT. See [`LICENSE`](LICENSE).
