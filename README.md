@@ -4,10 +4,10 @@ A motorised belt-driven rack that rolls up to 12 drink cans in unison, so they c
 
 > **Platform status**
 >
-> - **Current direction: ESP32 + TMC2209.** No firmware exists yet. See [ESP32 / TMC2209 (in development)](#esp32--tmc2209-in-development).
+> - **Current direction: ESP32 + TMC2209.** A port of v7 exists at [`esp32/can-roller-esp32/can-roller-esp32.ino`](esp32/can-roller-esp32/can-roller-esp32.ino); it compiles but is **not yet tested on the rig**. It has no physical controls: everything is operated from a web page served by the ESP32. See [ESP32 / TMC2209 (in development)](#esp32--tmc2209-in-development).
 > - **Legacy: Arduino Uno + CNC Shield v3 + DRV8825.** This platform is frozen at the tag [`uno-v7-final`](https://github.com/derekmccallum/Can-Roller/tree/uno-v7-final), whose firmware is [`can-roller-v7.ino`](can-roller-v7.ino). Earlier versions (v1–v6) are kept as historical snapshots. See [Arduino Uno / CNC Shield / DRV8825 (legacy)](#arduino-uno--cnc-shield--drv8825-legacy).
 >
-> The ESP32 version is intended to keep v7's behaviour. The shared sections below describe that behaviour in terms of controls, not pins.
+> The ESP32 version is intended to keep v7's behaviour (same motion logic; only the input source changes from buttons, pots and a switch to a web page). The shared sections below describe that behaviour in terms of controls, not pins.
 
 ## Contents
 
@@ -27,12 +27,24 @@ A motorised belt-driven rack that rolls up to 12 drink cans in unison, so they c
   - [Potentiometer filter](#potentiometer-filter)
   - [Version history](#version-history)
 - [ESP32 / TMC2209 (in development)](#esp32--tmc2209-in-development)
+  - [Parts](#parts-chosen-not-yet-tested-on-the-rig)
+  - [Pin map](#pin-map-chosen-not-yet-tested-on-the-rig)
+  - [Wiring](#wiring-chosen-not-yet-tested-on-the-rig)
+  - [Driver settings](#driver-settings-chosen-not-yet-tested-on-the-rig)
+  - [Driver safety checks in the firmware](#driver-safety-checks-in-the-firmware)
+  - [Web interface](#web-interface-not-yet-tested-on-the-rig)
+  - [Network and wifi_secrets.h](#network-and-wifi_secretsh-not-yet-tested-on-the-rig)
+  - [Firmware update over Wi-Fi](#firmware-update-over-wi-fi-not-yet-tested-on-the-rig)
+  - [Safety notes](#safety-notes)
+  - [Build and flash](#build-and-flash)
+  - [First power-up checklist](#first-power-up-checklist-not-yet-done)
+  - [Still to decide or check](#still-to-decide-or-check)
 - [Repository contents](#repository-contents)
 - [License](#license)
 
 ## Shared: both platforms
 
-Everything in this part is independent of the electronics. The behaviour described is the v7 behaviour, which the ESP32 version is meant to match. Figures given in steps or steps/s are v7 values, which assume the Arduino build's 1/8 microstepping (1600 steps/rev); see [Arduino motion figures](#arduino-motion-figures).
+Everything in this part is independent of the electronics. The behaviour described is the v7 behaviour, which the ESP32 version is meant to match. Figures given in steps or steps/s are v7 values, which assume 1/8 microstepping (1600 steps/rev). The ESP32 build is configured for the same 1/8 microstepping, so they carry over; see [Arduino motion figures](#arduino-motion-figures).
 
 ### Mechanics
 
@@ -46,7 +58,7 @@ The rack uses two closed-loop GT2 timing belts (2 mm pitch, 6 mm wide) with 20-t
 
 The base plate (`can roller base.dxf`) and 3D-printed parts (`3d_printed_parts/`) are included in this repo.
 
-The stepper motors, drivers and controller are platform-specific. For the legacy build see the [Parts list](#parts-list); for the ESP32 build they are TBD.
+The stepper motors, drivers and controller are platform-specific. For the legacy build see the [Parts list](#parts-list); for the ESP32 build see [ESP32 / TMC2209 (in development)](#esp32--tmc2209-in-development). The motors and mechanics are the same on both.
 
 ### Can sizes and motion maths
 
@@ -66,21 +78,27 @@ steps per can rev         = motor revs per can rev × steps per motor rev
 
 Position-aligned stops depend on steps per can rev, so the steps per motor rev (motor full steps × microstepping) must match the real driver setting. If you fit 24T pulleys, belt travel per motor rev changes and so does steps per can rev; the v7 sketch has a `PULLEY_TEETH` constant for this.
 
-For the Arduino build (1/8 microstepping, 1600 steps per motor rev, 20T pulleys) this gives 8299 steps per can rev (standard) and 6660 (slim). The ESP32 build's steps per motor rev is TBD, so no step figure for it is given here.
+For the Arduino build (1/8 microstepping, 1600 steps per motor rev, 20T pulleys) this gives 8299 steps per can rev (standard) and 6660 (slim). The ESP32 build is configured for the same 1/8 microstepping (see [ESP32 / TMC2209 (in development)](#esp32--tmc2209-in-development)), so the same figures apply.
 
 ### Controls
 
-Behaviour is the same on both platforms. Pin numbers for the Arduino build are in [Pin assignments](#pin-assignments).
+The behaviour of every control is the same on both platforms; only the way you operate it differs.
 
-| Control | Function |
-|---------|----------|
-| START button | **Idle:** start a run. **Running:** cancel; ramps down smoothly from the current speed and stops (not position-aligned). |
-| REVERSE button | **Idle:** toggle direction for the next run. **Running:** ramp down, flip direction, pause 130 ms, ramp back up, then finish the run on a whole-rotation boundary relative to the original START position. |
-| SPEED pot | Cruise step rate, 1000–9500 steps/s in v7. Read continuously during a run (filtered, so it can be adjusted mid-run). |
-| RUNTIME pot | Minimum run time, 3–10 s. Read once when START is pressed. |
-| CAN SIZE switch | 3-position, centre-off. Centre: 400 ml standard can (66.04 mm), position-aligned stop. Slim position: 250 ml slim can (53 mm), position-aligned stop. Third position: time-based stop, no alignment (the v5 behaviour). |
+- **Arduino build:** physical controls (two buttons, two pots, a 3-position switch). Pin numbers are in [Pin assignments](#pin-assignments).
+- **ESP32 build:** no physical controls. Everything is a control on a web page served by the ESP32 (see [Web interface](#web-interface-not-yet-tested-on-the-rig)). The pots, buttons, CAN SIZE switch and RC filters are not fitted.
 
-SPEED changes are filtered with an 8-sample moving average and a rate limiter (max 3000 steps/s² change), so the response stays smooth.
+| Control | Function (both platforms) | Arduino | ESP32 web page |
+|---------|---------------------------|---------|----------------|
+| Start / stop | **Idle:** start a run. **Running:** cancel; ramps down smoothly from the current speed and stops (not position-aligned). | One START button that toggles | Separate **START** (idle only) and **STOP** (running, also during the reverse pause) buttons |
+| Reverse | **Idle:** set the direction for the next run. **Running:** ramp down, flip direction, pause 130 ms, ramp back up, then finish the run on a whole-rotation boundary relative to the original START position. | One REVERSE button that does either, depending on state | Direction (Forward / Reverse) chosen on the page, changeable only while idle; separate **REVERSE NOW** button, only while running |
+| SPEED | Cruise step rate, 1000–9500 steps/s. Read continuously during a run (filtered, so it can be adjusted mid-run). | Pot | Slider; also shows the can RPM |
+| RUNTIME | Minimum run time, 3–10 s. Read once when the run starts. | Pot | Slider |
+| CAN SIZE | Standard 400 ml (66.04 mm) and slim 250 ml (53 mm): position-aligned stop. Time-based: stop on elapsed time, no alignment (the v5 behaviour). Read once when the run starts. | 3-position centre-off switch | Selector: Standard 400 ml / Slim 250 ml / Time-based |
+| Saved settings | | Pot and switch positions are the settings | SPEED, RUNTIME, CAN SIZE and direction are saved across power cycles (defaults: 2000 steps/s, 8 s, standard, forward) |
+
+Differences on the ESP32 build, spelled out: START and STOP are separate buttons (v7's single START button toggled), the direction for the next run is chosen on the page instead of by pressing REVERSE while idle, REVERSE NOW is a separate button that does nothing while idle, and the settings survive a power cycle. START also needs both TMC2209 drivers to be configured; otherwise the page shows an error. Nothing else differs: the ramps, filtering, position alignment and reverse handling are the same code as v7.
+
+SPEED changes are filtered with an 8-sample moving average and a rate limiter (max 3000 steps/s² change), so the response stays smooth. This applies to the web SPEED slider exactly as it did to the pot.
 
 ### How a planned run works
 
@@ -150,7 +168,7 @@ The timing pulleys, idlers and belts are listed under [Mechanics](#mechanics).
 
 ### Arduino motion figures
 
-These figures depend on the Arduino build's 1/8 microstepping, and do not apply to the ESP32 build unless its settings match. The general formulas are in [Can sizes and motion maths](#can-sizes-and-motion-maths).
+These figures depend on 1/8 microstepping (1600 steps/rev). The ESP32 build is configured for the same setting, so they apply to both; if its microstep setting is ever changed they do not. The general formulas are in [Can sizes and motion maths](#can-sizes-and-motion-maths).
 
 ```
 steps per motor rev  = 200 × 8                    = 1600
@@ -256,24 +274,185 @@ Each version is a separate sketch in this repo. v7 is the final version for this
 
 ## ESP32 / TMC2209 (in development)
 
-**Current direction.** No firmware exists yet. The ESP32 version should keep v7's behaviour: the controls, ramp profiles, position-aligned stops on whole can rotations, reverse-resume from the original START reference, the time-based mode, and the v7 abrupt-stop fixes (see the [shared sections](#shared-both-platforms)).
+**Status: chosen, not yet tested on the rig.** The firmware [`esp32/can-roller-esp32/can-roller-esp32.ino`](esp32/can-roller-esp32/can-roller-esp32.ino) is a port of `can-roller-v7.ino` and compiles for `esp32:esp32:esp32`. Everything below is the design decision; none of it has been run on hardware yet. The motion logic (state machine, DDS stepping, position counting, ramps, cruise gate, reverse-resume, time-based mode, filtering) is copied from v7 unchanged, so the [shared sections](#shared-both-platforms) describe it exactly. Only the platform layer and the input source differ: pins, driver enable, TMC2209 setup over UART, and a web page instead of buttons, pots and a switch.
 
-**Why this platform.** An ESP32 paired with TMC2209 stepper drivers is a better fit than the Arduino Uno / CNC Shield / DRV8825 combination. The TMC2209 offers much quieter operation (StealthChop), UART-configurable current and microstepping (no Vref trimmer or MS jumpers), and interpolation to 256 microsteps, while the ESP32 brings a faster CPU, hardware timers/RMT for jitter-free step generation, and built-in Wi-Fi/Bluetooth.
+**Why this platform.** An ESP32 paired with TMC2209 stepper drivers is a better fit than the Arduino Uno / CNC Shield / DRV8825 combination. The TMC2209 offers much quieter operation (StealthChop), UART-configurable current and microstepping (no Vref trimmer or MS jumpers), and interpolation to 256 microsteps, while the ESP32 brings a faster CPU.
 
-Still to be decided or documented (nothing below is settled):
+### Parts (chosen, not yet tested on the rig)
+
+| Qty | Part |
+|----:|------|
+| 1 | ESP32-WROOM-32 dev kit (classic ESP32, 30/38-pin "DevKit V1" / DevKitC); FQBN `esp32:esp32:esp32` |
+| 2 | TMC2209 stepper driver modules |
+| 2 | HANPOSE 17HS4401-S NEMA 17 stepper motor (1.7 A), same as the legacy build |
+| 1 | 12 V power supply for the motors (VM) |
+| 1 | 10 kΩ resistor (EN pull-up to 3.3 V) |
+| 1 | 1 kΩ resistor (UART TX) |
+
+There are no pots, buttons, switches or RC filters on the ESP32 build; the controls are on a web page, so a phone, tablet or laptop with Wi-Fi is needed to operate it.
+
+The timing pulleys, idlers and belts are listed under [Mechanics](#mechanics).
+
+### Pin map (chosen, not yet tested on the rig)
+
+Strapping pins (0/2/5/12/15) and flash pins (6-11) are avoided.
+
+| Signal | GPIO | Notes |
+|--------|-----:|-------|
+| STEP (both drivers) | 26 | Output |
+| DIR (both drivers) | 27 | Output |
+| EN (both drivers) | 25 | Output, active LOW. External 10 kΩ pull-up to 3.3 V so the drivers stay disabled during boot |
+| TMC UART RX | 16 | Serial2 RX, connects to the joined PDN_UART line directly |
+| TMC UART TX | 17 | Serial2 TX, connects to the joined PDN_UART line through a 1 kΩ resistor |
+
+There are no input pins: GPIO 18, 19, 21, 22, 34 and 35 (used by the buttons, switch and pots in the earlier design) are unused. Wi-Fi uses the ESP32's internal radio and no GPIO.
+
+GPIO 16 and 17 are free on the WROOM-32; they are used for PSRAM on WROVER modules, so do not use a WROVER board.
+
+### Wiring (chosen, not yet tested on the rig)
+
+![ESP32 / TMC2209 wiring diagram](esp32/wiring-esp32.svg)
+
+**One set of control lines for both drivers.** STEP, DIR and EN are each a single GPIO wired to the matching pin on BOTH TMC2209 modules. This replaces the CNC shield's A→X jumper: both motors get identical signals, and the second motor turns the opposite way because of how it is mounted, so no mirroring is needed in code. If that ever needs to change, set `INVERT_SECOND_MOTOR = true` in the sketch; it sets `GCONF.shaft` on driver address 1 over UART. The default is `false`.
+
+**UART.** Both PDN_UART pins are joined on one line. ESP32 GPIO 16 (Serial2 RX) goes to that line directly, and GPIO 17 (Serial2 TX) goes to it through a 1 kΩ resistor. Driver addresses come from the MS1/MS2 pins:
+
+| Driver | Address | MS1 | MS2 |
+|--------|--------:|-----|-----|
+| X | 0 | GND | GND |
+| A | 1 | VIO | GND |
+
+VIO is 3.3 V from the ESP32, VM is 12 V, and all grounds are common. Because `mstep_reg_select` is on, MS1/MS2 only select the address; microstepping comes from UART.
+
+**Inputs.** None. There is nothing to wire for the controls; use the [web page](#web-interface-not-yet-tested-on-the-rig).
+
+### Driver settings (chosen, not yet tested on the rig)
+
+Written to both drivers over UART (TMCStepper 0.7.3) at boot and checked again before each START. All are named constants at the top of the sketch.
+
+| Setting | Value | Notes |
+|---------|-------|-------|
+| `R_SENSE` | 0.11 Ω | Common on TMC2209 modules; **must be checked** on the actual boards, as it sets the real motor current |
+| Run current | 1000 mA RMS (about 1.41 A peak) | Matches the old DRV8825 Vref setting; motor is rated 1.7 A |
+| Hold current | 50 % of run current | Drivers are disabled (EN high) between runs anyway |
+| Microsteps | 8, interpolation on | Keeps 1600 steps/rev, so every v7 step constant stays valid (8299 steps per can rev standard, 6660 slim) |
+| `pdn_disable` / `mstep_reg_select` | on | PDN_UART pin is the UART line; microsteps come from the register |
+| `I_scale_analog` | off | Current comes from the UART setting, not the VREF pot on the module |
+| `toff` / `blank_time` | 4 / 24 | |
+| Chopper mode | StealthChop (`USE_STEALTHCHOP = true`) | `en_spreadCycle` off, `pwm_autoscale` on, `TPWMTHRS` 0. Quiet, for filming. Position alignment is open-loop, so if the motors ever skip steps on fast ramps, set it to `false` (SpreadCycle) first |
+| `INVERT_SECOND_MOTOR` | false | See Wiring |
+| STEP pulse | 4 µs | The TMC2209 needs about 100 ns |
+
+### Driver safety checks in the firmware
+
+The drivers only answer over UART when VM (12 V) is on.
+
+- At boot the sketch configures both drivers and reads back GCONF and CHOPCONF (and confirms the current register write was accepted via IFCNT).
+- While either driver is not configured, EN stays high, **START is ignored**, and configuration is retried about once a second while idle.
+- Before each START both drivers are checked again. A driver that has reset (`GSTAT.reset`) or lost its settings is reconfigured; if that fails, or a fault flag is set, the run is refused.
+- Problems are reported on Serial (115200 baud), **only while idle**. Nothing is printed and there is no UART traffic during ramp-up, cruise or ramp-down.
+- A START from the web page goes through the same check; if it fails, the page shows the reason and no run starts.
+- Bluetooth is switched off at boot. Wi-Fi runs on core 0 (next section).
+
+### Web interface (not yet tested on the rig)
+
+One self-contained page (HTML, CSS and JavaScript stored in the firmware; no internet, CDN or extra libraries needed), designed for a phone with large touch targets. It polls `/status` about every 300 ms.
+
+| Control | Behaviour |
+|---------|-----------|
+| SPEED slider, 1000–9500 steps/s | Adjustable during a run (sent at most every 100 ms while dragging, and on release); goes through the v7 filter and rate limiter. Shows the can RPM for the selected can (20T pulleys, 1600 steps/rev, same maths as [Arduino motion figures](#arduino-motion-figures)); "n/a" in time-based mode |
+| RUNTIME slider, 3–10 s | Applies to the next run |
+| CAN SIZE: Standard 400 ml / Slim 250 ml / Time-based | Applies to the next run |
+| Direction: Forward / Reverse | For the next run; can only be changed while idle |
+| START | Only when idle and the drivers are ready; otherwise an error message is returned and shown |
+| STOP | Cancels a run gracefully (ramps down from the current speed), also during the reverse pause |
+| REVERSE NOW | Only while running; same as REVERSE during a run on the Arduino build, except that it is refused while a STOP ramp-down is in progress (`stopping` in `/status`, HTTP 409 "stopping: wait until idle"). v7 would resume the cancelled run, and the resumed run would no longer be position-aligned. The firmware drops the request itself, so a stale page cannot trigger it. REVERSE NOW during the normal planned ramp-down at the end of a run is unchanged from v7 |
+
+Each button is disabled whenever it cannot act. The page also shows the run state, direction, can rotations done / planned, current rate, driver status for X and A, the Wi-Fi mode and IP, and a timing diagnostic for the last run: the largest gap between consecutive `loop()` passes (in µs) and the peak commanded rate. Use it on the bench to check that Wi-Fi traffic does not disturb the stepping (see [Still to decide or check](#still-to-decide-or-check)).
+
+Endpoints (values are validated and clamped on the server; replies are JSON with `ok` or `error`): `GET /`, `GET /status`, `POST /settings` (`speed` in steps/s, `runtime` in ms, `can` = `standard`/`slim`/`time`, `dir` = `fwd`/`rev`, any subset), `POST /start`, `POST /stop`, `POST /reverse`. **Every POST must carry the header `X-CanRoller: 1`**, otherwise it gets `403 {"ok":false,"error":"missing X-CanRoller header"}`; `GET /` and `GET /status` do not need it. The page adds it itself. A custom header forces any cross-origin browser request to do a CORS preflight, which the sketch never answers (it sends no `Access-Control-Allow-*` headers), so another web site cannot start the rig from a visitor's browser. It is not authentication: anyone on the Wi-Fi who sends the header can control the rig. Example:
+
+```
+curl -X POST -H 'X-CanRoller: 1' http://canroller.local/start
+curl -X POST -H 'X-CanRoller: 1' -d 'speed=3000&can=slim' http://canroller.local/settings
+```
+
+Several browsers can be connected; the last command wins. If the browser disconnects mid-run, the run continues to its normal planned stop.
+
+**Core split.** `loop()` runs on core 1 and does all the stepping; it is the only code that touches the motion variables, the TMC2209 drivers (Serial2) and the EN/STEP/DIR pins. Wi-Fi, mDNS and the web server run in a FreeRTOS task pinned to core 0. The web side sets the setpoints and one-shot START / STOP / REVERSE flags behind a spinlock; `loop()` reads and clears them at the places where v7 read the buttons. `loop()` publishes a small status snapshot (at most every 100 ms) for the web side to read. Settings are written to flash (Preferences) only while idle, 2 s after the last change, never during a run or the reverse pause, because a flash write stalls the cache on both cores.
+
+### Network and wifi_secrets.h (not yet tested on the rig)
+
+- **Default:** a SoftAP named `CanRoller` (WPA2). Join it with a phone, then open `http://canroller.local` or `http://192.168.4.1` (the IP is also printed on Serial at boot).
+- **Optional credentials:** copy `esp32/can-roller-esp32/wifi_secrets.example.h` to `wifi_secrets.h` (same folder) and edit it. Every line in the example file is commented out, so copying it unedited changes nothing: the SoftAP keeps the placeholder password (with the Serial warning) and no home network is tried. Uncomment and edit the lines you need. The file is detected at build time, is listed in `.gitignore`, and must never be committed. It may define `WIFI_AP_PASSWORD` (SoftAP password, 8–63 characters) and/or `WIFI_STA_SSID` and `WIFI_STA_PASSWORD` (home Wi-Fi).
+- **Station mode:** if station credentials are present, the ESP32 tries to join the home network for 10 s at boot, then falls back to the SoftAP.
+- **No AP password defined:** the sketch uses a public placeholder password and prints a warning on Serial at boot. The same warning is printed if `WIFI_AP_PASSWORD` still has the example text (`change-me-please`). Set your own in `wifi_secrets.h` before using it anywhere other than on the bench.
+- mDNS name: `canroller.local` (may not resolve on some Android phones; use the IP then).
+
+### Firmware update over Wi-Fi (not yet tested on the rig)
+
+New firmware can be uploaded from a browser with [ElegantOTA](https://github.com/ayushsharma82/ElegantOTA) 4.0.0 (synchronous `WebServer`, no AsyncWebServer). The default partition scheme has two 1.25 MB app slots (1,310,720 bytes each), so the sketch (about 78 % of a slot with OTA) fits with room to spare.
+
+- **The first flash is still over USB** (see [Build and flash](#build-and-flash)). OTA only replaces a firmware that is already running.
+- **Credentials.** Define `OTA_USERNAME` and `OTA_PASSWORD` (at least 8 characters) in `wifi_secrets.h`; the example file has them commented out. They come from that file only. If either is missing, or the password still has the example text, OTA is disabled entirely: no routes are registered, and Serial says so at boot. OTA also needs your own `WIFI_AP_PASSWORD`: the build fails if the OTA credentials are set while the SoftAP password is missing or still the example text, because the board falls back to the SoftAP whenever the home network cannot be joined and the OTA login crosses the Wi-Fi unencrypted. The page shows a small "Firmware update" link only when OTA is enabled.
+- **Update.** Join the `CanRoller` Wi-Fi (or your home network) and open `http://canroller.local/update` (or the IP), log in with the OTA username and password, and choose the `.bin` file. Export it with `arduino-cli compile --fqbn esp32:esp32:esp32 --output-dir build esp32/can-roller-esp32`, then upload `build/can-roller-esp32.ino.bin` (not the `bootloader`, `partitions` or `merged` files).
+- **Refused while running.** The `/update` page, the start of an update and the upload are refused with HTTP 409 unless the rig is idle and no START was requested in the last 1.5 s. While an update is in progress `/start` returns 409 "firmware update in progress", the firmware drops START requests, the drivers stay disabled, and no settings are written to flash. A stalled upload is aborted after 20 s so the rig is not locked out.
+- **After a successful update** the board reboots by itself (about 2 s later) and the saved settings (speed, runtime, can size, direction) are kept: they live in a separate flash area that the update does not touch. A failed or aborted update leaves the old firmware running.
+- **Security.** The OTA routes use HTTP Basic authentication over plain HTTP, which is **not encrypted**: the password can be read by anyone who can see the Wi-Fi traffic. Use OTA only on the SoftAP (with a real AP password) or on a trusted network. The `X-CanRoller` header rule applies to the rig's own POST endpoints only, not to ElegantOTA's routes. ElegantOTA does not stop an upload whose login fails, so the firmware only accepts an upload from the client (IP address) that logged in at the start of the update. ElegantOTA also offers a filesystem mode that this firmware does not use.
+
+### Safety notes
+
+- **EN needs the external 10 kΩ pull-up to 3.3 V**, so the drivers stay disabled while the ESP32 boots and its pins float.
+- **Never connect or disconnect a motor while VM is on.** It can destroy the driver.
+- **Common GND** between the ESP32, both drivers and the 12 V supply.
+- Check `R_SENSE` against the boards before trusting the motor current setting.
+
+### Build and flash
+
+The core `esp32:esp32` (3.3.12 used) and the library TMCStepper 0.7.3 are required. Wi-Fi, WebServer, ESPmDNS, Preferences and Update are part of the core. **ElegantOTA 4.0.0** is the only other library and is needed only when `wifi_secrets.h` defines `OTA_USERNAME` and `OTA_PASSWORD` (otherwise it is not compiled in); install it with `arduino-cli lib install ElegantOTA@4.0.0`. No ESPAsyncWebServer or ArduinoJson.
+
+```
+arduino-cli core install esp32:esp32       # needs https://espressif.github.io/arduino-esp32/package_esp32_index.json in board_manager.additional_urls
+arduino-cli lib install TMCStepper@0.7.3
+cp esp32/can-roller-esp32/wifi_secrets.example.h esp32/can-roller-esp32/wifi_secrets.h   # optional; edit it (see Network above)
+arduino-cli compile --fqbn esp32:esp32:esp32 --warnings all esp32/can-roller-esp32
+arduino-cli board list                     # find the serial port
+arduino-cli upload -p <port> --fqbn esp32:esp32:esp32 esp32/can-roller-esp32
+arduino-cli monitor -p <port> -c baudrate=115200
+```
+
+The sketch folder name must match the sketch name (`can-roller-esp32`). On some dev kits you must hold the BOOT button while the upload starts. The sketch builds with or without `wifi_secrets.h`. Last compile (app slot 1,310,720 bytes): 994,492 bytes (75 %) without `wifi_secrets.h`; 1,023,272 bytes (78 %) with an AP password and the two OTA macros; 1,023,736 bytes (78 %) with the station macros as well. RAM globals: 50,428 bytes without OTA, 50,948 bytes with it.
+
+### First power-up checklist (not yet done)
+
+1. With VM **off**: power the ESP32 over USB and check Serial reports the drivers as not responding and START does nothing (the page shows "drivers not ready").
+2. Power off, then connect motors, then turn VM on: Serial should report both drivers OK.
+3. Confirm `R_SENSE` on the boards and the actual motor current.
+4. Connect to the `CanRoller` Wi-Fi (or the home network if `wifi_secrets.h` has station credentials) and open `http://canroller.local` or the IP shown on Serial. Check that the page loads with no internet, shows both drivers OK, and enables START.
+5. Run once at low SPEED from the page: check that the direction is correct and that the two motors drive the belts the same way (the second one is mirrored by its mounting).
+6. Check STOP, REVERSE NOW and the direction setting (including during a run, and that Direction is disabled while running), and that the settings are still there after a power cycle.
+7. Check the stops land on a whole can rotation (standard, slim) and that the time-based option still works.
+8. Try fast ramps and the slim can; if the motors skip steps, set `USE_STEALTHCHOP = false`.
+9. Check the timing diagnostic with the page open on a phone during runs (see "Still to decide or check").
+10. With OTA credentials set: open `/update`, log in, and upload a build; check that the board reboots, the settings are kept, and that the page and `/update` are refused while a run is going (and that a run cannot be started during an update).
+
+The nominal "forward" is DIR = HIGH, as in v7. If the rack runs backwards compared with the Arduino build, swap one coil pair on both motor connectors (or if only one motor runs the wrong way, set `INVERT_SECOND_MOTOR = true`).
+
+### Still to decide or check
 
 | Item | Status |
 |------|--------|
-| Board (ESP32 model/variant) | TBD |
-| Pin map (step, dir, enable, buttons, pots, CAN SIZE switch) | TBD |
-| TMC2209 UART wiring and driver addresses | TBD |
-| Motor current (mA) | TBD |
-| Microstep setting (and therefore steps per motor rev and steps per can rev) | TBD |
-| Step-generation method | TBD |
-| 3.3 V input / pot considerations (levels, ADC, filtering) | TBD |
-| Parts list (motors, supply, other electronics) | TBD |
-| Build / flash instructions | TBD |
-| Firmware location in the repo | TBD (see [Repository contents](#repository-contents)) |
+| `R_SENSE` value of the actual driver boards | To check |
+| Driver address wiring (MS1/MS2) | To check on the rig |
+| Direction on first power-up (both motors) | To check |
+| StealthChop vs SpreadCycle at full speed with the cans | To check |
+| Timing diagnostic: with a phone polling the page, run at 9500 steps/s (slim can too) and read the last-run largest loop gap and peak rate on the page. A gap that is large compared with the step period (105 µs at 9500 steps/s) means Wi-Fi is disturbing the stepping | To check |
+| Page works on the phones in use; `canroller.local` resolves (otherwise use the IP) | To check |
+| Station-mode join and fallback to the SoftAP after 10 s | To check |
+| Settings survive a power cycle and no flash write happens during a run | To check |
+| OTA: update works end to end from a phone and a laptop; refused while running; stalled upload aborts after 20 s; no disturbance of a run when the page is merely open | To check |
+| OTA: `canroller.local/update` login prompt works with the OTA credentials; disabled when they are missing | To check |
+| Full parts list (enclosure, connectors, supply rating) | TBD |
 
 ## Repository contents
 
@@ -281,10 +460,13 @@ Still to be decided or documented (nothing below is settled):
 |------|----------|-------------|
 | `can-roller-v7.ino` | Arduino (legacy, frozen) | Final Arduino Uno firmware; matches tag `uno-v7-final` |
 | `can-roller-v1.ino` … `v6.ino` | Arduino (legacy, frozen) | Earlier Arduino firmware versions, historical snapshots |
-| ESP32 firmware (location TBD) | ESP32 / TMC2209 | Planned; not yet in the repo |
+| `esp32/can-roller-esp32/can-roller-esp32.ino` | ESP32 / TMC2209 (in development) | ESP32 / TMC2209 port of v7, controlled from a web page; compiles, not yet tested on the rig |
+| `esp32/can-roller-esp32/wifi_secrets.example.h` | ESP32 | Template for the optional, git-ignored `wifi_secrets.h` (Wi-Fi credentials; all lines commented out) |
+| `esp32/wiring-esp32.svg` | ESP32 / TMC2209 | Wiring diagram: ESP32, both TMC2209 drivers, motors and 12 V supply |
+| `.gitignore` | Shared | Ignores `wifi_secrets.h` and `.DS_Store` |
 | `can roller base.dxf` | Shared | Base plate drawing |
 | `3d_printed_parts/` | Shared | `.skp` (SketchUp) and `.stl` files: chassis halves (53 mm and 66 mm cans), end wheel, anchor plate and guide, belt guide |
-| `pot-filter.png` | Arduino (legacy) | Pot filter schematic |
+| `pot-filter.png` | Arduino only (legacy) | Pot RC filter schematic; the ESP32 build has no pots |
 
 ## License
 

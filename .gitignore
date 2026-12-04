@@ -1,0 +1,8 @@
+# Local Wi-Fi credentials (copy esp32/can-roller-esp32/wifi_secrets.example.h to wifi_secrets.h)
+esp32/can-roller-esp32/wifi_secrets.h
+
+# macOS
+.DS_Store
+
+# Compiled output (arduino-cli --output-dir)
+build/
