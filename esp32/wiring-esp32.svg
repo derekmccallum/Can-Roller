@@ -1,190 +1,216 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1130" viewBox="0 0 1120 1130">
-<rect width="1120" height="1130" fill="#ffffff"/>
-<text x="40" y="38" font-family="Helvetica, Arial, sans-serif" font-size="22" text-anchor="start" font-weight="bold" fill="#202124">Can Roller: ESP32 / TMC2209 wiring</text>
-<text x="40" y="60" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#5f6368">Chosen design, not yet tested on the rig. Pins and settings as in can-roller-esp32.ino. Dashed = planned.</text>
-<g transform="translate(0,150)">
-<rect x="40" y="262" width="190" height="228" rx="8" fill="#e8f0fe" stroke="#5f6368" stroke-width="1.5"/>
-<text x="135.0" y="288" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#202124">ESP32 DevKit</text>
-<text x="135.0" y="305" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#202124">30-pin, CH340, USB-C</text>
-<text x="220" y="344" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="end" font-weight="normal" fill="#202124">3V3</text>
-<text x="220" y="364" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="end" font-weight="normal" fill="#202124">GND</text>
-<text x="220" y="384" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="end" font-weight="normal" fill="#202124">GPIO25 (EN)</text>
-<text x="220" y="404" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="end" font-weight="normal" fill="#202124">GPIO26 (STEP)</text>
-<text x="220" y="424" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="end" font-weight="normal" fill="#202124">GPIO27 (DIR)</text>
-<text x="220" y="444" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="end" font-weight="normal" fill="#202124">GPIO16 (RX2)</text>
-<text x="220" y="464" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="end" font-weight="normal" fill="#202124">GPIO17 (TX2)</text>
-<text x="135.0" y="512" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#5f6368">Powered from USB,</text>
-<text x="135.0" y="528" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#5f6368">not from the 12 V brick</text>
-<rect x="600" y="110" width="190" height="230" rx="8" fill="#f1f3f4" stroke="#5f6368" stroke-width="1.5"/>
-<text x="695.0" y="100" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#202124">TMC2209 driver X (UART address 0)</text>
-<text x="608" y="144" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">VIO (3.3 V logic)</text>
-<text x="608" y="169" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">GND</text>
-<text x="608" y="194" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">EN</text>
-<text x="608" y="219" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">STEP</text>
-<text x="608" y="244" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">DIR</text>
-<text x="608" y="269" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">PDN_UART</text>
-<text x="608" y="294" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">MS1</text>
-<text x="608" y="319" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">MS2</text>
-<text x="782" y="154" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">A1</text>
-<text x="782" y="179" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">A2</text>
-<text x="782" y="219" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">B1</text>
-<text x="782" y="244" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">B2</text>
-<text x="782" y="279" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">GND</text>
-<text x="782" y="329" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">VM (12 V)</text>
-<circle cx="985" cy="195" r="52" fill="#fef7e0" stroke="#5f6368" stroke-width="1.5"/>
-<text x="985" y="191" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#202124">NEMA 17</text>
-<text x="985" y="208" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#202124">17HS4401-S</text>
-<text x="985" y="273" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#202124">Motor X</text>
-<text x="985" y="290" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#795548">coil A: red + green</text>
-<text x="985" y="304" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#00897b">coil B: blue + black</text>
-<polyline points="790,150 905,150 933,165" fill="none" stroke="#795548" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="790,175 905,175 933,179" fill="none" stroke="#795548" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="790,215 905,215 933,211" fill="none" stroke="#00897b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="790,240 905,240 933,225" fill="none" stroke="#00897b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="905" y="140" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#795548">coil A</text>
-<text x="905" y="257" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#00897b">coil B</text>
-<line x1="790" y1="275" x2="840" y2="275" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
-<circle cx="840" cy="275" r="4.2" fill="#202124"/>
-<line x1="790" y1="325" x2="865" y2="325" stroke="#d93025" stroke-width="2.2" stroke-linecap="round"/>
-<circle cx="865" cy="325" r="4.2" fill="#d93025"/>
-<line x1="815" y1="275" x2="815" y2="295.0" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
-<path d="M 805 299.0 Q 815 291.0 825 299.0" fill="none" stroke="#202124" stroke-width="2.4"/>
-<line x1="805" y1="305.0" x2="825" y2="305.0" stroke="#d93025" stroke-width="2.4" stroke-linecap="round"/>
-<line x1="815" y1="305.0" x2="815" y2="325" stroke="#d93025" stroke-width="2.2" stroke-linecap="round"/>
-<text x="801" y="314.0" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#d93025">+</text>
-<circle cx="815" cy="275" r="4.2" fill="#202124"/>
-<circle cx="815" cy="325" r="4.2" fill="#d93025"/>
-<text x="880" y="340" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="bold" fill="#202124">470 µF electrolytic,</text>
-<text x="880" y="354" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#202124">rated above 25 V</text>
-<rect x="600" y="470" width="190" height="230" rx="8" fill="#f1f3f4" stroke="#5f6368" stroke-width="1.5"/>
-<text x="695.0" y="460" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#202124">TMC2209 driver A (UART address 1)</text>
-<text x="608" y="504" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">VIO (3.3 V logic)</text>
-<text x="608" y="529" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">GND</text>
-<text x="608" y="554" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">EN</text>
-<text x="608" y="579" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">STEP</text>
-<text x="608" y="604" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">DIR</text>
-<text x="608" y="629" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">PDN_UART</text>
-<text x="608" y="654" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">MS1</text>
-<text x="608" y="679" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">MS2</text>
-<text x="782" y="514" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">A1</text>
-<text x="782" y="539" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">A2</text>
-<text x="782" y="579" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">B1</text>
-<text x="782" y="604" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">B2</text>
-<text x="782" y="639" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">GND</text>
-<text x="782" y="689" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">VM (12 V)</text>
-<circle cx="985" cy="555" r="52" fill="#fef7e0" stroke="#5f6368" stroke-width="1.5"/>
-<text x="985" y="551" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#202124">NEMA 17</text>
-<text x="985" y="568" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#202124">17HS4401-S</text>
-<text x="985" y="633" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#202124">Motor A (mirrored mounting)</text>
-<text x="985" y="650" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#795548">coil A: red + green</text>
-<text x="985" y="664" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#00897b">coil B: blue + black</text>
-<polyline points="790,510 905,510 933,525" fill="none" stroke="#795548" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="790,535 905,535 933,539" fill="none" stroke="#795548" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="790,575 905,575 933,571" fill="none" stroke="#00897b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="790,600 905,600 933,585" fill="none" stroke="#00897b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="905" y="500" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#795548">coil A</text>
-<text x="905" y="617" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#00897b">coil B</text>
-<line x1="790" y1="635" x2="840" y2="635" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
-<circle cx="840" cy="635" r="4.2" fill="#202124"/>
-<line x1="790" y1="685" x2="865" y2="685" stroke="#d93025" stroke-width="2.2" stroke-linecap="round"/>
-<circle cx="865" cy="685" r="4.2" fill="#d93025"/>
-<line x1="815" y1="635" x2="815" y2="655.0" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
-<path d="M 805 659.0 Q 815 651.0 825 659.0" fill="none" stroke="#202124" stroke-width="2.4"/>
-<line x1="805" y1="665.0" x2="825" y2="665.0" stroke="#d93025" stroke-width="2.4" stroke-linecap="round"/>
-<line x1="815" y1="665.0" x2="815" y2="685" stroke="#d93025" stroke-width="2.2" stroke-linecap="round"/>
-<text x="801" y="674.0" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#d93025">+</text>
-<circle cx="815" cy="635" r="4.2" fill="#202124"/>
-<circle cx="815" cy="685" r="4.2" fill="#d93025"/>
-<text x="880" y="700" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="bold" fill="#202124">470 µF electrolytic,</text>
-<text x="880" y="714" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#202124">rated above 25 V</text>
-<line x1="230" y1="460" x2="425" y2="460" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
-<polyline points="425,460 427.75,454 433.25,466 438.75,454 444.25,466 449.75,454 455.25,466 458,460" fill="none" stroke="#c2185b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<line x1="458" y1="460" x2="470" y2="460" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
-<text x="441" y="482" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c2185b">1 kΩ</text>
-<polyline points="350,95 344,97.5 356,102.5 344,107.5 356,112.5 344,117.5 356,122.5 350,125" fill="none" stroke="#8e24aa" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="350,95 350,80 290,80" fill="none" stroke="#8e24aa" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="362" y="114" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#8e24aa">10 kΩ pull-up</text>
-<line x1="290" y1="80" x2="290" y2="650" stroke="#e8710a" stroke-width="2.6" stroke-linecap="round"/>
-<line x1="320" y1="165" x2="320" y2="735" stroke="#202124" stroke-width="2.6" stroke-linecap="round"/>
-<line x1="350" y1="125" x2="350" y2="550" stroke="#8e24aa" stroke-width="2.6" stroke-linecap="round"/>
-<line x1="380" y1="215" x2="380" y2="575" stroke="#1a73e8" stroke-width="2.6" stroke-linecap="round"/>
-<line x1="410" y1="240" x2="410" y2="600" stroke="#188038" stroke-width="2.6" stroke-linecap="round"/>
-<line x1="470" y1="265" x2="470" y2="625" stroke="#c2185b" stroke-width="2.6" stroke-linecap="round"/>
-<line x1="290" y1="140" x2="600" y2="140" stroke="#e8710a" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="320" y1="165" x2="600" y2="165" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="350" y1="190" x2="600" y2="190" stroke="#8e24aa" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="380" y1="215" x2="600" y2="215" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="410" y1="240" x2="600" y2="240" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="470" y1="265" x2="600" y2="265" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="320" y1="290" x2="600" y2="290" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="320" y1="315" x2="600" y2="315" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="290" y1="500" x2="600" y2="500" stroke="#e8710a" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="320" y1="525" x2="600" y2="525" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="350" y1="550" x2="600" y2="550" stroke="#8e24aa" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="380" y1="575" x2="600" y2="575" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="410" y1="600" x2="600" y2="600" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="470" y1="625" x2="600" y2="625" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="290" y1="650" x2="600" y2="650" stroke="#e8710a" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="320" y1="675" x2="600" y2="675" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="230" y1="340" x2="290" y2="340" stroke="#e8710a" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="230" y1="360" x2="320" y2="360" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="230" y1="380" x2="350" y2="380" stroke="#8e24aa" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="230" y1="400" x2="380" y2="400" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="230" y1="420" x2="410" y2="420" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/>
-<line x1="230" y1="440" x2="470" y2="440" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
-<circle cx="290" cy="140" r="4.2" fill="#e8710a"/>
-<circle cx="290" cy="500" r="4.2" fill="#e8710a"/>
-<circle cx="290" cy="650" r="4.2" fill="#e8710a"/>
-<circle cx="290" cy="340" r="4.2" fill="#e8710a"/>
-<circle cx="320" cy="165" r="4.2" fill="#202124"/>
-<circle cx="320" cy="290" r="4.2" fill="#202124"/>
-<circle cx="320" cy="315" r="4.2" fill="#202124"/>
-<circle cx="320" cy="525" r="4.2" fill="#202124"/>
-<circle cx="320" cy="675" r="4.2" fill="#202124"/>
-<circle cx="320" cy="360" r="4.2" fill="#202124"/>
-<circle cx="320" cy="735" r="4.2" fill="#202124"/>
-<circle cx="350" cy="190" r="4.2" fill="#8e24aa"/>
-<circle cx="350" cy="550" r="4.2" fill="#8e24aa"/>
-<circle cx="350" cy="380" r="4.2" fill="#8e24aa"/>
-<circle cx="380" cy="215" r="4.2" fill="#1a73e8"/>
-<circle cx="380" cy="575" r="4.2" fill="#1a73e8"/>
-<circle cx="380" cy="400" r="4.2" fill="#1a73e8"/>
-<circle cx="410" cy="240" r="4.2" fill="#188038"/>
-<circle cx="410" cy="600" r="4.2" fill="#188038"/>
-<circle cx="410" cy="420" r="4.2" fill="#188038"/>
-<circle cx="470" cy="265" r="4.2" fill="#c2185b"/>
-<circle cx="470" cy="625" r="4.2" fill="#c2185b"/>
-<circle cx="470" cy="440" r="4.2" fill="#c2185b"/>
-<circle cx="470" cy="460" r="4.2" fill="#c2185b"/>
-<circle cx="290" cy="80" r="4.2" fill="#e8710a"/>
-<rect x="40" y="-80" width="210" height="80" rx="8" fill="#fce8e6" stroke="#5f6368" stroke-width="1.5"/>
-<text x="145" y="-52" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#202124">12 V DC brick</text>
-<text x="145" y="-32" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5f6368">check the label first:</text>
-<text x="145" y="-17" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5f6368">voltage, current, polarity</text>
-<text x="262" y="-62" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#d93025">+</text>
-<text x="262" y="-32" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#202124">−</text>
-<line x1="250" y1="-55" x2="300" y2="-55" stroke="#d93025" stroke-width="2.6" stroke-linecap="round"/>
-<rect x="300" y="-70" width="140" height="30" rx="6" fill="#ffffff" stroke="#5f6368" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="370.0" y="-51.0" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#202124">~3 A fuse (planned)</text>
-<line x1="440" y1="-55" x2="490" y2="-55" stroke="#d93025" stroke-width="2.6" stroke-linecap="round"/>
-<rect x="490" y="-70" width="160" height="30" rx="6" fill="#ffffff" stroke="#5f6368" stroke-width="1.5" stroke-dasharray="6 4"/>
-<text x="570.0" y="-51.0" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#202124">E-stop, NC (planned)</text>
-<polyline points="650,-55 865,-55 865,685" fill="none" stroke="#d93025" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="250,-25 840,-25 840,735" fill="none" stroke="#202124" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="873" y="-25" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#d93025">VM</text>
-<line x1="320" y1="735" x2="840" y2="735" stroke="#202124" stroke-width="2.6" stroke-linecap="round"/>
-<circle cx="840" cy="735" r="4.2" fill="#202124"/>
-<text x="580" y="727" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#202124">common GND (brick −, both drivers, ESP32)</text>
-<text x="40" y="785" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3c4043">Dashed = planned part, not yet fitted. Pin map is the Can Roller's (STEP 26, DIR 27, EN 25), not the camera boom's.</text>
-<text x="40" y="803" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3c4043">STEP, DIR and EN: one GPIO each, wired to BOTH drivers (replaces the CNC shield A→X jumper).</text>
-<text x="40" y="821" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3c4043">UART: both PDN_UART pins joined; RX direct, TX through 1 kΩ. MS1/MS2 set the address only.</text>
-<text x="40" y="839" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3c4043">EN pull-up keeps the drivers disabled while the ESP32 boots.</text>
-<text x="40" y="857" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3c4043">470 µF electrolytic across VM and GND at EACH driver, close to the module: + to VM, − to GND.</text>
-<text x="40" y="875" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3c4043">The E-stop cuts the motor supply only; the ESP32 stays on USB. 12 V and USB can come on in either order:</text>
-<text x="40" y="893" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3c4043">      the firmware retries the driver setup every second while idle. After an E-stop during a run, press STOP</text>
-<text x="40" y="911" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3c4043">      and wait for idle before releasing it (the drivers restart with default settings until the next START).</text>
-<text x="40" y="929" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3c4043">Coil colours as measured on the camera boom's 17HS4401S (about 2.5 Ω per coil): confirm with a multimeter.</text>
-<text x="40" y="947" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3c4043">Coil pin names vary by module (A1/A2/B1/B2, 1A/1B/2A/2B …): go by the silkscreen.</text>
-<text x="40" y="965" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#3c4043">Never connect or disconnect a motor while the 12 V is on.</text>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" width="1160" height="1160" viewBox="0 0 1160 1160">
+<rect width="1160" height="1160" fill="#ffffff"/>
+<rect x="40" y="96" width="200" height="96" rx="8" fill="#fce8e6" stroke="#5f6368" stroke-width="1.5"/>
+<rect x="282" y="103" width="134" height="34" rx="6" fill="#fffaf9" stroke="#5f6368" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="450" y="103" width="150" height="34" rx="6" fill="#fffaf9" stroke="#5f6368" stroke-width="1.5" stroke-dasharray="6 4"/>
+<rect x="585" y="295" width="205" height="260" rx="8" fill="#f1f3f4" stroke="#5f6368" stroke-width="1.5"/>
+<rect x="585" y="655" width="205" height="260" rx="8" fill="#f1f3f4" stroke="#5f6368" stroke-width="1.5"/>
+<rect x="40" y="445" width="200" height="240" rx="8" fill="#e8f0fe" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="1030" cy="395" r="50" fill="#fef7e0" stroke="#5f6368" stroke-width="1.5"/>
+<circle cx="1030" cy="755" r="50" fill="#fef7e0" stroke="#5f6368" stroke-width="1.5"/>
+<rect x="40" y="955" width="1080" height="165" rx="8" fill="#f8f9fa" stroke="#dadce0" stroke-width="1.2"/>
+<line x1="298" y1="242" x2="298" y2="847" stroke="#e8710a" stroke-width="2.6" stroke-linecap="round"/>
+<line x1="328" y1="198" x2="328" y2="873" stroke="#202124" stroke-width="2.6" stroke-linecap="round"/>
+<line x1="358" y1="242" x2="358" y2="743" stroke="#8e24aa" stroke-width="2.6" stroke-linecap="round"/>
+<line x1="388" y1="409" x2="388" y2="769" stroke="#1a73e8" stroke-width="2.6" stroke-linecap="round"/>
+<line x1="418" y1="435" x2="418" y2="795" stroke="#188038" stroke-width="2.6" stroke-linecap="round"/>
+<line x1="506" y1="461" x2="506" y2="821" stroke="#c2185b" stroke-width="2.6" stroke-linecap="round"/>
+<line x1="900" y1="120" x2="900" y2="821" stroke="#d93025" stroke-width="2.6" stroke-linecap="round"/>
+<line x1="870" y1="198" x2="870" y2="860" stroke="#202124" stroke-width="2.6" stroke-linecap="round"/>
+<line x1="298" y1="331" x2="585" y2="331" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="328" y1="357" x2="585" y2="357" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="358" y1="383" x2="585" y2="383" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="388" y1="409" x2="585" y2="409" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="418" y1="435" x2="585" y2="435" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="506" y1="461" x2="585" y2="461" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="328" y1="487" x2="585" y2="487" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="328" y1="513" x2="585" y2="513" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="298" y1="691" x2="585" y2="691" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="328" y1="717" x2="585" y2="717" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="358" y1="743" x2="585" y2="743" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="388" y1="769" x2="585" y2="769" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="418" y1="795" x2="585" y2="795" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="506" y1="821" x2="585" y2="821" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="298" y1="847" x2="585" y2="847" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="328" y1="873" x2="585" y2="873" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="298" y1="242" x2="312.0" y2="242" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="344.0" y1="242" x2="358" y2="242" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<polyline points="312.0,242 314.67,236.5 320.0,247.5 325.33,236.5 330.67,247.5 336.0,236.5 341.33,247.5 344.0,242" fill="none" stroke="#ffffff" stroke-width="6.2" stroke-linejoin="round" stroke-linecap="butt"/>
+<line x1="240" y1="527" x2="298" y2="527" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="240" y1="550" x2="328" y2="550" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="240" y1="573" x2="358" y2="573" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="240" y1="596" x2="388" y2="596" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="240" y1="619" x2="418" y2="619" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="240" y1="642" x2="506" y2="642" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="240" y1="665" x2="434" y2="665" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="434" y1="665" x2="447.0" y2="665" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="479.0" y1="665" x2="492" y2="665" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<polyline points="447.0,665 449.67,659.5 455.0,670.5 460.33,659.5 465.67,670.5 471.0,659.5 476.33,670.5 479.0,665" fill="none" stroke="#ffffff" stroke-width="6.2" stroke-linejoin="round" stroke-linecap="butt"/>
+<line x1="790" y1="461" x2="900" y2="461" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="790" y1="500" x2="870" y2="500" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="790" y1="821" x2="900" y2="821" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="790" y1="860" x2="870" y2="860" stroke="#ffffff" stroke-width="6.2" stroke-linecap="butt"/>
+<line x1="240" y1="120" x2="282" y2="120" stroke="#d93025" stroke-width="2.6" stroke-linecap="round"/>
+<line x1="416" y1="120" x2="450" y2="120" stroke="#d93025" stroke-width="2.6" stroke-linecap="round"/>
+<line x1="600" y1="120" x2="900" y2="120" stroke="#d93025" stroke-width="2.6" stroke-linecap="round"/>
+<polyline points="240,171 262,171 262,198 870,198" fill="none" stroke="#202124" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="298" y1="331" x2="585" y2="331" stroke="#e8710a" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="328" y1="357" x2="585" y2="357" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="358" y1="383" x2="585" y2="383" stroke="#8e24aa" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="388" y1="409" x2="585" y2="409" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="418" y1="435" x2="585" y2="435" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="506" y1="461" x2="585" y2="461" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="328" y1="487" x2="585" y2="487" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="328" y1="513" x2="585" y2="513" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="298" y1="691" x2="585" y2="691" stroke="#e8710a" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="328" y1="717" x2="585" y2="717" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="358" y1="743" x2="585" y2="743" stroke="#8e24aa" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="388" y1="769" x2="585" y2="769" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="418" y1="795" x2="585" y2="795" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="506" y1="821" x2="585" y2="821" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="298" y1="847" x2="585" y2="847" stroke="#e8710a" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="328" y1="873" x2="585" y2="873" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="298" y1="242" x2="312.0" y2="242" stroke="#8e24aa" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="344.0" y1="242" x2="358" y2="242" stroke="#8e24aa" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="240" y1="527" x2="298" y2="527" stroke="#e8710a" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="240" y1="550" x2="328" y2="550" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="240" y1="573" x2="358" y2="573" stroke="#8e24aa" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="240" y1="596" x2="388" y2="596" stroke="#1a73e8" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="240" y1="619" x2="418" y2="619" stroke="#188038" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="240" y1="642" x2="506" y2="642" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="240" y1="665" x2="434" y2="665" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="434" y1="665" x2="447.0" y2="665" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="479.0" y1="665" x2="492" y2="665" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="492" y1="665" x2="506" y2="665" stroke="#c2185b" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="790" y1="461" x2="900" y2="461" stroke="#d93025" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="790" y1="500" x2="870" y2="500" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="790" y1="821" x2="900" y2="821" stroke="#d93025" stroke-width="2.2" stroke-linecap="round"/>
+<line x1="790" y1="860" x2="870" y2="860" stroke="#202124" stroke-width="2.2" stroke-linecap="round"/>
+<polyline points="790,331 954,331 980,371" fill="none" stroke="#795548" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="790,357 954,357 980,386" fill="none" stroke="#795548" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="790,383 954,383 980,404" fill="none" stroke="#00897b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="790,409 954,409 980,419" fill="none" stroke="#00897b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="790,691 954,691 980,731" fill="none" stroke="#795548" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="790,717 954,717 980,746" fill="none" stroke="#795548" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="790,743 954,743 980,764" fill="none" stroke="#00897b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="790,769 954,769 980,779" fill="none" stroke="#00897b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<line x1="655" y1="120" x2="655" y2="154.0" stroke="#d93025" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="655" y1="165.0" x2="655" y2="198" stroke="#202124" stroke-width="2.4" stroke-linecap="round"/>
+<line x1="641" y1="154.0" x2="669" y2="154.0" stroke="#d93025" stroke-width="2.8" stroke-linecap="round"/>
+<path d="M 641 169.0 Q 655 160.0 669 169.0" fill="none" stroke="#202124" stroke-width="2.8" stroke-linecap="round"/>
+<text x="637" y="152.0" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="end" font-weight="bold" fill="#d93025">+</text>
+<text x="637" y="176.0" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="end" font-weight="bold" fill="#202124">−</text>
+<polyline points="312.0,242 314.67,236.5 320.0,247.5 325.33,236.5 330.67,247.5 336.0,236.5 341.33,247.5 344.0,242" fill="none" stroke="#8e24aa" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="447.0,665 449.67,659.5 455.0,670.5 460.33,659.5 465.67,670.5 471.0,659.5 476.33,670.5 479.0,665" fill="none" stroke="#c2185b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="655" cy="120" r="4.3" fill="#d93025"/>
+<circle cx="655" cy="198" r="4.3" fill="#202124"/>
+<circle cx="298" cy="331" r="4.3" fill="#e8710a"/>
+<circle cx="328" cy="357" r="4.3" fill="#202124"/>
+<circle cx="358" cy="383" r="4.3" fill="#8e24aa"/>
+<circle cx="388" cy="409" r="4.3" fill="#1a73e8"/>
+<circle cx="418" cy="435" r="4.3" fill="#188038"/>
+<circle cx="506" cy="461" r="4.3" fill="#c2185b"/>
+<circle cx="328" cy="487" r="4.3" fill="#202124"/>
+<circle cx="328" cy="513" r="4.3" fill="#202124"/>
+<circle cx="298" cy="691" r="4.3" fill="#e8710a"/>
+<circle cx="328" cy="717" r="4.3" fill="#202124"/>
+<circle cx="358" cy="743" r="4.3" fill="#8e24aa"/>
+<circle cx="388" cy="769" r="4.3" fill="#1a73e8"/>
+<circle cx="418" cy="795" r="4.3" fill="#188038"/>
+<circle cx="506" cy="821" r="4.3" fill="#c2185b"/>
+<circle cx="298" cy="847" r="4.3" fill="#e8710a"/>
+<circle cx="328" cy="873" r="4.3" fill="#202124"/>
+<circle cx="328" cy="198" r="4.3" fill="#202124"/>
+<circle cx="298" cy="242" r="4.3" fill="#e8710a"/>
+<circle cx="358" cy="242" r="4.3" fill="#8e24aa"/>
+<circle cx="298" cy="527" r="4.3" fill="#e8710a"/>
+<circle cx="328" cy="550" r="4.3" fill="#202124"/>
+<circle cx="358" cy="573" r="4.3" fill="#8e24aa"/>
+<circle cx="388" cy="596" r="4.3" fill="#1a73e8"/>
+<circle cx="418" cy="619" r="4.3" fill="#188038"/>
+<circle cx="506" cy="642" r="4.3" fill="#c2185b"/>
+<circle cx="506" cy="665" r="4.3" fill="#c2185b"/>
+<circle cx="900" cy="461" r="4.3" fill="#d93025"/>
+<circle cx="870" cy="500" r="4.3" fill="#202124"/>
+<circle cx="900" cy="821" r="4.3" fill="#d93025"/>
+<circle cx="870" cy="860" r="4.3" fill="#202124"/>
+<text x="40" y="44" font-family="Helvetica, Arial, sans-serif" font-size="22" text-anchor="start" font-weight="bold" fill="#202124">Can Roller: ESP32 / TMC2209 wiring</text>
+<text x="40" y="66" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="start" font-weight="normal" fill="#5f6368">Chosen design, not yet tested on the rig. Pins and settings match can-roller-esp32.ino. Dashed = planned.</text>
+<text x="140.0" y="124" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#202124">12 V DC brick</text>
+<text x="140.0" y="144" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5f6368">check label before connecting:</text>
+<text x="140.0" y="160" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5f6368">voltage, current, polarity</text>
+<text x="230" y="125" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="end" font-weight="bold" fill="#d93025">+</text>
+<text x="230" y="175" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="end" font-weight="bold" fill="#202124">−</text>
+<text x="349" y="124" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#202124">~3 A fuse (planned)</text>
+<text x="525" y="124" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#202124">E-stop, NC (planned)</text>
+<text x="892" y="110" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="bold" fill="#d93025">12 V VM</text>
+<text x="342" y="214" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#202124">common GND (brick −, ESP32 GND, both drivers)</text>
+<text x="677" y="155.0" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#202124">470 µF electrolytic (&gt; 25 V)</text>
+<text x="677" y="171.0" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="start" font-weight="normal" fill="#5f6368">across 12 V input supply (VM to GND)</text>
+<text x="687.5" y="285" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#202124">TMC2209 driver X (UART address 0)</text>
+<text x="595" y="335" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">VIO (3.3 V logic)</text>
+<text x="595" y="361" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">GND</text>
+<text x="595" y="387" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">EN (active LOW)</text>
+<text x="595" y="413" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">STEP</text>
+<text x="595" y="439" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">DIR</text>
+<text x="595" y="465" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">PDN_UART</text>
+<text x="595" y="491" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">MS1</text>
+<text x="595" y="517" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">MS2</text>
+<text x="687.5" y="543" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5f6368">MS1 = GND, MS2 = GND</text>
+<text x="780" y="335" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">A1</text>
+<text x="780" y="361" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">A2</text>
+<text x="780" y="387" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">B1</text>
+<text x="780" y="413" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">B2</text>
+<text x="780" y="465" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">VM (12 V)</text>
+<text x="780" y="504" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">GND</text>
+<text x="687.5" y="645" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle" font-weight="bold" fill="#202124">TMC2209 driver A (UART address 1)</text>
+<text x="595" y="695" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">VIO (3.3 V logic)</text>
+<text x="595" y="721" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">GND</text>
+<text x="595" y="747" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">EN (active LOW)</text>
+<text x="595" y="773" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">STEP</text>
+<text x="595" y="799" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">DIR</text>
+<text x="595" y="825" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">PDN_UART</text>
+<text x="595" y="851" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">MS1</text>
+<text x="595" y="877" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="normal" fill="#202124">MS2</text>
+<text x="687.5" y="903" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5f6368">MS1 = VIO, MS2 = GND</text>
+<text x="780" y="695" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">A1</text>
+<text x="780" y="721" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">A2</text>
+<text x="780" y="747" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">B1</text>
+<text x="780" y="773" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">B2</text>
+<text x="780" y="825" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">VM (12 V)</text>
+<text x="780" y="864" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="end" font-weight="normal" fill="#202124">GND</text>
+<text x="370" y="246" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="start" font-weight="bold" fill="#8e24aa">10 kΩ pull-up (keeps EN HIGH during boot)</text>
+<text x="140.0" y="473" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold" fill="#202124">ESP32 DevKit</text>
+<text x="140.0" y="491" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#5f6368">30-pin, CH340, USB-C</text>
+<text x="230" y="531" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="end" font-weight="normal" fill="#202124">3V3</text>
+<text x="230" y="554" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="end" font-weight="normal" fill="#202124">GND</text>
+<text x="230" y="577" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="end" font-weight="normal" fill="#202124">GPIO25 (EN)</text>
+<text x="230" y="600" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="end" font-weight="normal" fill="#202124">GPIO26 (STEP)</text>
+<text x="230" y="623" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="end" font-weight="normal" fill="#202124">GPIO27 (DIR)</text>
+<text x="230" y="646" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="end" font-weight="normal" fill="#202124">GPIO16 (RX2)</text>
+<text x="230" y="669" font-family="Helvetica, Arial, sans-serif" font-size="12.5" text-anchor="end" font-weight="normal" fill="#202124">GPIO17 (TX2)</text>
+<text x="463" y="654" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="bold" fill="#c2185b">1 kΩ</text>
+<text x="140.0" y="705" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#5f6368">Powered from USB-C only,</text>
+<text x="140.0" y="721" font-family="Helvetica, Arial, sans-serif" font-size="12" text-anchor="middle" font-weight="normal" fill="#5f6368">not from the 12 V brick</text>
+<text x="1030" y="390" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#202124">NEMA 17</text>
+<text x="1030" y="407" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5f6368">17HS4401-S</text>
+<text x="1030" y="467" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#202124">Motor X</text>
+<text x="1030" y="484" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#795548">coil A: red + green</text>
+<text x="1030" y="499" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#00897b">coil B: blue + black</text>
+<text x="952" y="323" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#795548">coil A</text>
+<text x="952" y="425" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#00897b">coil B</text>
+<text x="1030" y="750" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#202124">NEMA 17</text>
+<text x="1030" y="767" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5f6368">17HS4401-S</text>
+<text x="1030" y="827" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle" font-weight="bold" fill="#202124">Motor A</text>
+<text x="1030" y="843" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#5f6368">(mirrored mounting)</text>
+<text x="1030" y="860" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#795548">coil A: red + green</text>
+<text x="1030" y="875" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#00897b">coil B: blue + black</text>
+<text x="952" y="683" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#795548">coil A</text>
+<text x="952" y="785" font-family="Helvetica, Arial, sans-serif" font-size="11" text-anchor="middle" font-weight="normal" fill="#00897b">coil B</text>
+<text x="56" y="981" font-family="Helvetica, Arial, sans-serif" font-size="11.6" text-anchor="start" font-weight="normal" fill="#3c4043">Dashed = planned part, not yet fitted. Pin map matches can-roller-esp32.ino (STEP GPIO26, DIR GPIO27, EN GPIO25).</text>
+<text x="56" y="1004" font-family="Helvetica, Arial, sans-serif" font-size="11.6" text-anchor="start" font-weight="normal" fill="#3c4043">Power: 470 µF electrolytic (&gt; 25 V) sits across the 12 V input supply after the fuse &amp; E-stop (+ to VM, − to GND); common GND ties brick −, both drivers, and ESP32.</text>
+<text x="56" y="1027" font-family="Helvetica, Arial, sans-serif" font-size="11.6" text-anchor="start" font-weight="normal" fill="#3c4043">Control lines: single STEP, DIR and EN GPIOs wire to BOTH drivers (replaces the CNC shield A→X jumper); 10 kΩ pull-up keeps EN HIGH while ESP32 boots.</text>
+<text x="56" y="1050" font-family="Helvetica, Arial, sans-serif" font-size="11.6" text-anchor="start" font-weight="normal" fill="#3c4043">UART: both PDN_UART pins share Serial2 (115200); GPIO16 (RX2) connects directly, GPIO17 (TX2) through 1 kΩ. MS1/MS2 set address only.</text>
+<text x="56" y="1073" font-family="Helvetica, Arial, sans-serif" font-size="11.6" text-anchor="start" font-weight="normal" fill="#3c4043">E-stop cuts 12 V motor power only; ESP32 stays powered over USB. After an E-stop mid-run, press STOP and wait for idle before releasing.</text>
+<text x="56" y="1096" font-family="Helvetica, Arial, sans-serif" font-size="11.6" text-anchor="start" font-weight="normal" fill="#3c4043">Motor coils (~2.5 Ω/coil on 17HS4401-S): verify pairs with a multimeter; driver silkscreen names vary (A1/A2/B1/B2 or 1A/1B/2A/2B). Never unplug motors with 12 V on.</text>
 </svg>
