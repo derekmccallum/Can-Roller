@@ -2,7 +2,7 @@
 
 A motorised belt-driven rack that rolls up to 12 drink cans in unison, so they can be filmed turning through a full revolution. An Arduino drives two stepper motors, and planned runs stop only when the can label is back at the face it started on.
 
-**Current firmware:** [`can-roller-v6.ino`](can-roller-v6.ino). Earlier versions (v1–v5) are kept as historical snapshots (see [Version history](#version-history)).
+**Current firmware:** [`can-roller-v7.ino`](can-roller-v7.ino). Earlier versions (v1–v6) are kept as historical snapshots (see [Version history](#version-history)).
 
 ## Contents
 
@@ -20,7 +20,7 @@ A motorised belt-driven rack that rolls up to 12 drink cans in unison, so they c
 ## Quick start
 
 1. Assemble the hardware and wiring below, and set the DRV8825 jumpers and Vref.
-2. Open `can-roller-v6.ino` in the Arduino IDE (board: *Arduino Uno*) and upload it. The sketch uses only `Arduino.h`; no libraries to install. `arduino-cli` works too.
+2. Open `can-roller-v7.ino` in the Arduino IDE (board: *Arduino Uno*) and upload it. The sketch uses only `Arduino.h`; no libraries to install. `arduino-cli` works too.
 3. Set the **CAN SIZE** switch to match the cans being rolled.
 4. Set **SPEED** and **RUNTIME**, then press **START**.
 
@@ -61,6 +61,10 @@ The base plate (`can roller base.dxf`) and 3D-printed parts (`3d_printed_parts/`
 SPEED and RUNTIME together set a *minimum* amount of motion. In the standard and slim positions, the sketch rounds that up to the next whole number of can rotations for the selected diameter. It counts the step pulses it actually emits, so the label ends where it began. Rotation count is tracked as a signed position, so a mid-run reverse still ends on a whole rotation of the original START position.
 
 The slim can uses a longer 1.0 s ramp (`RAMP_MS_SLIM`) instead of 0.5 s (`RAMP_MS`). The lighter can slips about 3 mm during a fast ramp-up otherwise. If a shortfall reappears after belt wear or retensioning, increase `RAMP_MS_SLIM`.
+
+**Ramp-down always gets its full distance (v7).** The ramp-down distance is `(rate + 200) × ramp ms / 2000` steps, about 4850 steps for the slim can at 9500 steps/s. v6 only started looking for the stop within the last 3000 steps, which is too late for the slim can above about 5800 steps/s, so the stop could arrive while still at speed. v7 starts looking early enough for any SPEED setting and either ramp length. If SPEED was turned up just before the ramp-down, the ramp starts from the highest rate that fits the distance left (at most 300 steps/s lower), so the stop stays gentle.
+
+**Reverse near the end of a run (v7).** After a reverse, the next aligned position can be closer than the distance needed to ramp up and ramp down again. When the run resumes, v7 adds whole can rotations to the planned motion until there is room for a full ramp up plus a full ramp down. The room for the ramp-down assumes SPEED may be turned up to maximum, so the stop is still gentle if you do. The stop still lands on a whole rotation of the original START position. The cost is extra rotation after a reverse: with a single reverse, about 7% of standard-can runs and 32% of slim-can runs gain more than half a rotation, and in the worst case about 1 (standard) or 3 (slim) rotations. At low SPEED an extra rotation takes several seconds.
 
 ## Wiring notes
 
@@ -164,7 +168,7 @@ The sketch also filters in software: an 8-sample moving average and a rate limit
 
 ## Version history
 
-Each version is a separate sketch in this repo. Use v6 unless you specifically need an older behaviour.
+Each version is a separate sketch in this repo. Use v7 unless you specifically need an older behaviour.
 
 | Version | What changed |
 |---------|--------------|
@@ -173,14 +177,15 @@ Each version is a separate sketch in this repo. Use v6 unless you specifically n
 | v3 | Live cruise-speed changes during a run: 5-sample moving average, rate limiting, and 50 ms sampling to filter pot noise. |
 | v4 | REVERSE during a run: ramp down, flip direction, wait, ramp back up. |
 | v5 | Drives only `X_STEP`/`X_DIR` to suit the A→X shield jumper (avoids driving two tied pins). |
-| **v6** | Position-aligned stops via CAN SIZE switch (A4/A5). Counts emitted step pulses and rounds the planned motion up to whole can rotations; mid-run reverse preserves the original START reference. Longer ramp for slim cans. A5 position keeps v5's time-based stop. |
+| v6 | Position-aligned stops via CAN SIZE switch (A4/A5). Counts emitted step pulses and rounds the planned motion up to whole can rotations; mid-run reverse preserves the original START reference. Longer ramp for slim cans. A5 position keeps v5's time-based stop. |
+| **v7** | Fixes abrupt planned stops found in v6. (1) The ramp-down check now starts early enough for the slim can's long ramp at high SPEED (v6 could stop while still at speed). (2) After a mid-run REVERSE, whole can rotations are added to the planned motion until there is room for a full ramp up and ramp down. (3) If SPEED is raised just before the ramp-down, the ramp starts from the rate that fits the distance left. A5 time-based stop and START cancel are unchanged. Intended as the last Uno / CNC Shield / DRV8825 version. |
 
 ## Repository contents
 
 | Path | Description |
 |------|-------------|
-| `can-roller-v6.ino` | Current firmware |
-| `can-roller-v1.ino` … `v5.ino` | Earlier firmware versions |
+| `can-roller-v7.ino` | Current firmware |
+| `can-roller-v1.ino` … `v6.ino` | Earlier firmware versions |
 | `can roller base.dxf` | Base plate drawing |
 | `3d_printed_parts/` | `.skp` (SketchUp) and `.stl` files: chassis halves (53 mm and 66 mm cans), end wheel, anchor plate and guide, belt guide |
 | `pot-filter.png` | Pot filter schematic |
