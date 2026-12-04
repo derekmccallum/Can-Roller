@@ -282,10 +282,13 @@ Each version is a separate sketch in this repo. v7 is the final version for this
 
 | Qty | Part |
 |----:|------|
-| 1 | ESP32-WROOM-32 dev kit (classic ESP32, 30/38-pin "DevKit V1" / DevKitC); FQBN `esp32:esp32:esp32` |
+| 1 | ESP32 DevKit: 30-pin, CH340 USB-serial, USB-C (classic ESP32-WROOM-32, the same board as the camera-boom driver); FQBN `esp32:esp32:esp32`. Powered from USB, not from the 12 V brick |
 | 2 | TMC2209 stepper driver modules |
 | 2 | HANPOSE 17HS4401-S NEMA 17 stepper motor (1.7 A), same as the legacy build |
-| 1 | 12 V power supply for the motors (VM) |
+| 1 | 12 V DC brick for the motors (VM); check its label for voltage, current and polarity before connecting |
+| 2 | 470 µF electrolytic capacitor, rated above 25 V: one across VM and GND at each driver |
+| 1 | Fuse, about 3 A, in the 12 V + line (planned; confirm the rating for two motors) |
+| 1 | E-stop switch, normally closed, in the 12 V + line after the fuse (planned) |
 | 1 | 10 kΩ resistor (EN pull-up to 3.3 V) |
 | 1 | 1 kΩ resistor (UART TX) |
 
@@ -323,6 +326,10 @@ GPIO 16 and 17 are free on the WROOM-32; they are used for PSRAM on WROVER modul
 | A | 1 | VIO | GND |
 
 VIO is 3.3 V from the ESP32, VM is 12 V, and all grounds are common. Because `mstep_reg_select` is on, MS1/MS2 only select the address; microstepping comes from UART.
+
+**Power** (same arrangement as the camera-boom driver). The 12 V brick's + goes through the fuse and the normally-closed E-stop (both planned) to VM on both drivers; its − goes to both drivers' GND and to the ESP32 GND (common ground). A 470 µF electrolytic capacitor, rated above 25 V, sits across VM and GND at each driver, close to the module (+ to VM, − to GND). The ESP32 DevKit is powered from USB, not from the brick, so the E-stop cuts the motor supply only.
+
+**Motor coils.** On the camera boom's 17HS4401S, red + green are one coil and blue + black the other (about 2.5 Ω per coil, measured). Confirm on these motors with a multimeter, then connect each coil pair to one driver coil (A1/A2 or B1/B2; the names vary by module, so go by the silkscreen).
 
 **Inputs.** None. There is nothing to wire for the controls; use the [web page](#web-interface-not-yet-tested-on-the-rig).
 
@@ -405,6 +412,9 @@ New firmware can be uploaded from a browser with [ElegantOTA](https://github.com
 - **EN needs the external 10 kΩ pull-up to 3.3 V**, so the drivers stay disabled while the ESP32 boots and its pins float.
 - **Never connect or disconnect a motor while VM is on.** It can destroy the driver.
 - **Common GND** between the ESP32, both drivers and the 12 V supply.
+- **470 µF across VM and GND at each driver**, observing polarity, to absorb supply spikes.
+- **12 V and USB can come on in either order:** the firmware retries the driver setup every second while idle.
+- **E-stop during a run** (planned switch): the firmware does not notice the 12 V dropping out, and the drivers restart with default settings when it comes back. Press STOP and wait for idle before releasing the E-stop; the check before the next START reconfigures both drivers.
 - Check `R_SENSE` against the boards before trusting the motor current setting.
 
 ### Build and flash
@@ -453,6 +463,8 @@ The nominal "forward" is DIR = HIGH, as in v7. If the rack runs backwards compar
 | OTA: update works end to end from a phone and a laptop; refused while running; stalled upload aborts after 20 s; no disturbance of a run when the page is merely open | To check |
 | OTA: `canroller.local/update` login prompt works with the OTA credentials; disabled when they are missing | To check |
 | Full parts list (enclosure, connectors, supply rating) | TBD |
+| Fuse rating for two motors at 1.0 A RMS each (the camera boom uses about 3 A for one) | To check |
+| Firmware: detect a 12 V dropout (E-stop) during a run and stop the run | To decide |
 
 ## Repository contents
 
