@@ -40,6 +40,10 @@
     START is refused and configuration is retried about once a second while IDLE.
   - Serial (115200) is used only while IDLE. Nothing is printed and no UART traffic happens during
     RAMP_UP / CRUISE / RAMP_DOWN (or the short pause inside a reverse).
+  - Fault pins (optional, FAULT_PINS_WIRED): each TMC2209 DIAG output goes to its own input-only GPIO. loop() polls
+    them during a run; a driver error (overtemperature shutdown or short circuit) that stays high for
+    FAULT_CONFIRM_US stops the run at once (EN high, no ramp-down: the driver has already cut its outputs).
+    The planned position stop is abandoned, because the can position can no longer be trusted.
 */
 
 #include <Arduino.h>
@@ -104,6 +108,16 @@ const uint8_t EN_PIN   = 25;   // active LOW; needs an external 10k pull-up to 3
 // RX goes to the line directly, TX goes to the line through a 1k resistor.
 const uint8_t TMC_RX_PIN = 16;
 const uint8_t TMC_TX_PIN = 17;
+
+// TMC2209 DIAG outputs, one GPIO per driver. DIAG goes high on a driver error (overtemperature shutdown or short
+// circuit); it is cleared by EN going high. GPIO 34 and 35 are input-only and have no strapping or flash role,
+// but also no internal pull resistor: fit an external 10k pull-down from each to GND so an unplugged module reads low.
+// Leave FAULT_PINS_WIRED false until both are wired, otherwise unwired inputs float and could stop runs.
+const bool     FAULT_PINS_WIRED = false;
+const uint8_t  FAULT_PIN_X = 34;
+const uint8_t  FAULT_PIN_A = 35;
+const uint32_t FAULT_CONFIRM_US = 1000;   // DIAG must stay high this long (a real fault is latched; a glitch is not)
+const uint16_t FAULT_ARM_MS = 50;         // ignore DIAG for this long after EN goes low (drivers enabling)
 
 // ---- TMC2209 configuration (written over UART) ----
 const bool INVERT_SECOND_MOTOR = false;     // true: set GCONF.shaft on driver A (address 1) to reverse that motor
@@ -272,6 +286,7 @@ struct StatusSnapshot {
   bool positionStop;          // planned run will stop on a whole can rotation
   bool driversReady;
   uint8_t driverResult[2];    // DriverResult for X and A
+  uint8_t driverFault;        // bit 0 = X, bit 1 = A: DIAG stopped the last run (cleared when the next run starts)
   bool diagValid;             // a run has completed since boot
   uint32_t diagMaxGapUs;      // last run: largest gap between loop() passes
   uint16_t diagPeakRate;      // last run: peak commanded rate
@@ -547,7 +562,14 @@ void updateTargetSpeed(uint32_t nowMs) {
   targetStepsPerSec = rateLimitSpeed(filteredSpeed, targetStepsPerSec, dtMs);
 }
 
-void enableDrivers()  { digitalWrite(EN_PIN, LOW); }
+// Fault-pin state. Only loop() touches these. driverFaultMask: bit 0 = driver X, bit 1 = driver A; it stays set
+// until the next run starts, so the page can show why the last run ended.
+static uint8_t  driverFaultMask = 0;
+static uint32_t faultPinArmMs = 0;
+static uint32_t faultPinSinceUs[2] = { 0, 0 };
+static bool     faultPinHigh[2] = { false, false };
+
+void enableDrivers()  { digitalWrite(EN_PIN, LOW); faultPinArmMs = millis(); }
 void disableDrivers() { digitalWrite(EN_PIN, HIGH); }
 
 // ---- TMC2209 driver management (platform layer; nothing here touches motion logic) ----
@@ -882,6 +904,7 @@ static void publishStatusIfDue(uint32_t nowMs) {
   s.driversReady = driversReady;
   s.driverResult[0] = (uint8_t)driverResult[0];
   s.driverResult[1] = (uint8_t)driverResult[1];
+  s.driverFault = driverFaultMask;
   s.diagValid = diagLastValid;
   s.diagMaxGapUs = diagLastMaxGapUs;
   s.diagPeakRate = diagLastPeakRate;
@@ -958,6 +981,8 @@ void beginRun() {
     positionStopActive = true;
   }
   stepsThisRun = 0;
+  driverFaultMask = 0;
+  faultPinHigh[0] = faultPinHigh[1] = false;
   positionSteps = 0;
   posModRev = 0;
   aligningToPositionStop = false;
@@ -1351,6 +1376,7 @@ td{padding:4px 0;border-bottom:1px solid #2c333d}td+td{text-align:right}
 <tr><td>Can rotations (done / planned)</td><td id="s_rot">-</td></tr>
 <tr><td>Current rate</td><td id="s_rate">-</td></tr>
 <tr><td>Wi-Fi</td><td id="s_net">-</td></tr>
+<tr><td>Driver fault pins (DIAG)</td><td id="s_fault">-</td></tr>
 <tr><td>Last run: largest loop gap</td><td id="s_gap">-</td></tr>
 <tr><td>Last run: peak rate</td><td id="s_peak">-</td></tr>
 </table>
@@ -1418,6 +1444,7 @@ function render(){
   $('s_rate').textContent=s.rate+' steps/s';
   regs('dx',s.drv_x,s.regs_x,0);regs('da',s.drv_a,s.regs_a,1);
   $('s_net').textContent=s.net_mode+' '+s.net_ssid+'  '+s.net_ip;
+  $('s_fault').textContent=!s.fault_pins?'not wired':s.fault?('FAULT: driver '+(s.fault===3?'X and A':s.fault===1?'X':'A')+' stopped the last run'):'none';
   $('s_gap').textContent=s.diag_valid?s.diag_gap_us+' us':'no run yet';
   $('otaRow').style.display=s.ota_enabled?'block':'none';
   if(s.ota_active)$('state').textContent='UPDATING';
@@ -1557,7 +1584,7 @@ static void sendStatus(bool ok) {
     "\"rate\":%u,\"steps\":%lu,\"target_steps\":%lu,\"steps_rev\":%lu,"
     "\"steps_rev_standard\":%lu,\"steps_rev_slim\":%lu,"
     "\"rot_done\":%.3f,\"rot_planned\":%.3f,"
-    "\"drivers_ready\":%s,\"drv_x\":\"%s\",\"drv_a\":\"%s\","
+    "\"drivers_ready\":%s,\"drv_x\":\"%s\",\"drv_a\":\"%s\",\"fault_pins\":%s,\"fault\":%u,"
     "\"can_start\":%s,\"can_stop\":%s,\"can_reverse\":%s,\"can_dir\":%s,"
     "\"diag_valid\":%s,\"diag_gap_us\":%lu,\"diag_peak\":%u,"
     "\"net_mode\":\"%s\",\"net_ssid\":\"%s\",\"net_ip\":\"%s\","
@@ -1569,6 +1596,7 @@ static void sendStatus(bool ok) {
     (unsigned long)stepsPerCanRev(CAN_DIAMETER_STANDARD_UM), (unsigned long)stepsPerCanRev(CAN_DIAMETER_SLIM_UM),
     (double)rotDone, (double)rotPlanned,
     s.driversReady ? "true" : "false", driverShortText(s.driverResult[0]), driverShortText(s.driverResult[1]),
+    FAULT_PINS_WIRED ? "true" : "false", (unsigned)s.driverFault,
     canStart ? "true" : "false", canStop ? "true" : "false", canReverse ? "true" : "false", idle ? "true" : "false",
     s.diagValid ? "true" : "false", (unsigned long)s.diagMaxGapUs, (unsigned)s.diagPeakRate,
     netStationMode ? "station" : "SoftAP", netSsid, netIp,
@@ -1833,6 +1861,10 @@ void setup() {
   pinMode(EN_PIN, OUTPUT);
   pinMode(STEP_PIN, OUTPUT);
   pinMode(DIR_PIN, OUTPUT);
+  if (FAULT_PINS_WIRED) {
+    pinMode(FAULT_PIN_X, INPUT);
+    pinMode(FAULT_PIN_A, INPUT);
+  }
 
   disableDrivers();
 
@@ -1874,6 +1906,52 @@ void setup() {
   reportDrivers(true);
   if (!driversReady) Serial.println("Drivers not ready: START is refused; retrying every second (needs 12 V on VM).");
   lastDriverTryMs = millis();
+}
+
+// Poll the two DIAG inputs while a run is active. True once either has stayed high for FAULT_CONFIRM_US.
+// Cheap enough for every loop() pass: two GPIO reads and no division.
+static bool driverFaultSeen() {
+  if (!FAULT_PINS_WIRED) return false;
+  if ((uint32_t)(millis() - faultPinArmMs) < FAULT_ARM_MS) {
+    faultPinHigh[0] = faultPinHigh[1] = false;
+    return false;
+  }
+  const uint8_t pins[2] = { FAULT_PIN_X, FAULT_PIN_A };
+  uint32_t nowUs = micros();
+  bool fault = false;
+  for (uint8_t i = 0; i < 2; i++) {
+    if (digitalRead(pins[i]) == HIGH) {
+      if (!faultPinHigh[i]) {
+        faultPinHigh[i] = true;
+        faultPinSinceUs[i] = nowUs;
+      } else if ((uint32_t)(nowUs - faultPinSinceUs[i]) >= FAULT_CONFIRM_US) {
+        driverFaultMask |= (uint8_t)(1U << i);
+        fault = true;
+      }
+    } else {
+      faultPinHigh[i] = false;
+    }
+  }
+  return fault;
+}
+
+// A driver that raised DIAG has already shut its outputs down, so a ramp-down would do nothing: end the run now.
+// endRun() sets EN high (which also clears the driver's error latch) and drops the planned position stop.
+static void driverFaultStop() {
+  const uint8_t pins[2] = { FAULT_PIN_X, FAULT_PIN_A };
+  for (uint8_t i = 0; i < 2; i++) {
+    if (digitalRead(pins[i]) == HIGH) driverFaultMask |= (uint8_t)(1U << i);   // catch the other driver too
+  }
+  endRun();
+  reverseRestartPending = false;
+  reverseWaitActive = false;
+  cancelRampDown = false;
+  accumUnits = 0;
+  faultPinHigh[0] = faultPinHigh[1] = false;
+  Serial.printf("DRIVER FAULT: DIAG high on %s%s%s. Run stopped; the can position is no longer aligned.\n",
+                (driverFaultMask & 1U) ? "X" : "",
+                (driverFaultMask == 3U) ? " and " : "",
+                (driverFaultMask & 2U) ? "A" : "");
 }
 
 void loop() {
@@ -1953,6 +2031,12 @@ void loop() {
     reportNetworkIdle();
     serviceDriversIdle(millis());
     serviceDriverDiagIdle(millis());
+    return;
+  }
+
+  // A driver error stops the run immediately (see driverFaultStop). Only reached while a run is active.
+  if (driverFaultSeen()) {
+    driverFaultStop();
     return;
   }
 
