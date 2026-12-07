@@ -307,8 +307,10 @@ Strapping pins (0/2/5/12/15) and flash pins (6-11) are avoided.
 | EN (both drivers) | 25 | Output, active LOW. External 10 kΩ pull-up to 3.3 V so the drivers stay disabled during boot |
 | TMC UART RX | 16 | Serial2 RX, connects to the joined PDN_UART line directly |
 | TMC UART TX | 17 | Serial2 TX, connects to the joined PDN_UART line through a 1 kΩ resistor |
+| DIAG X (optional) | 34 | Input only, no internal pull: external 10 kΩ pull-down to GND. From driver X's DIAG pin |
+| DIAG A (optional) | 35 | Input only, no internal pull: external 10 kΩ pull-down to GND. From driver A's DIAG pin |
 
-There are no input pins: GPIO 18, 19, 21, 22, 34 and 35 (used by the buttons, switch and pots in the earlier design) are unused. Wi-Fi uses the ESP32's internal radio and no GPIO.
+There are no control inputs: GPIO 18, 19, 21 and 22 (used by the buttons, switch and pots in the earlier design) are unused. The only inputs are the two optional DIAG fault pins on GPIO 34 and 35 (see [DIAG fault pins](#diag-fault-pins-optional)). Wi-Fi uses the ESP32's internal radio and no GPIO.
 
 GPIO 16 and 17 are free on the WROOM-32; they are used for PSRAM on WROVER modules, so do not use a WROVER board.
 
@@ -331,7 +333,22 @@ VIO is 3.3 V from the ESP32, VM is 12 V, and all grounds are common. Because `ms
 
 **Motor coils.** On the camera boom's 17HS4401S, red + green are one coil and blue + black the other (about 2.5 Ω per coil, measured). Confirm on these motors with a multimeter, then connect each coil pair to one driver coil (A1/A2 or B1/B2; the names vary by module, so go by the silkscreen).
 
-**Inputs.** None. There is nothing to wire for the controls; use the [web page](#web-interface-not-yet-tested-on-the-rig).
+**Inputs.** There is nothing to wire for the controls; use the [web page](#web-interface-not-yet-tested-on-the-rig). The only optional input wiring is the two DIAG fault pins below.
+
+#### DIAG fault pins (optional)
+
+Each TMC2209 module's DIAG pin can go to its own ESP32 input so a driver error stops the run at once. The wiring diagram does not show these connections yet.
+
+- Driver X DIAG to GPIO 34, driver A DIAG to GPIO 35.
+- Fit a 10 kΩ pull-down from each of GPIO 34 and 35 to GND. These pins are input-only and have no internal pull resistor, so without it an unplugged module reads as a random level.
+- Check that your modules bring DIAG out to a pin. Some do not.
+- In the sketch, set `FAULT_PINS_WIRED = true`. It is `false` by default, so a board with nothing connected behaves as before.
+
+The BTT and Fysetc module documentation describes DIAG as going high on a stall or a driver error, and as cleared by EN going high. The sketch does not set up stall detection, so in practice it is the driver error (overtemperature shutdown or short circuit). Whether other conditions, such as charge-pump undervoltage, also raise it has not been checked against the datasheet; the Drivers card flags show the cause after a stop.
+
+While a run is active, `loop()` reads both pins on every pass. A pin that stays high for 1 ms (`FAULT_CONFIRM_US`) ends the run immediately: EN goes high, there is no ramp-down (a driver that has raised DIAG has already cut its outputs), and the planned position stop is abandoned, because the can position can no longer be trusted. DIAG is ignored for 50 ms (`FAULT_ARM_MS`) after the drivers are enabled. The reason is printed on Serial and shown on the page, and the next START goes through the usual fault-flag check, which refuses it once and clears the flags.
+
+DIAG is not a detector for the 12 V being cut: what it does when VM disappears is unknown (see [Safety notes](#safety-notes)). Not tested on the rig.
 
 ### Driver settings (chosen, not yet tested on the rig)
 
@@ -360,6 +377,7 @@ The drivers only answer over UART when VM (12 V) is on.
 - Problems are reported on Serial (115200 baud), **only while idle**. Nothing is printed and there is no UART traffic during ramp-up, cruise or ramp-down.
 - A START from the web page goes through the same check; if it fails, the page shows the reason and no run starts.
 - While idle, both drivers' registers are read about once a second, and once straight after each run (never during a run). A driver that stops answering, or that has reset since it was configured (12 V removed and restored, for example by the E-stop), is marked not ready and reconfigured by the once-a-second retry, so the page shows it at once instead of at the next START.
+- With the optional [DIAG fault pins](#diag-fault-pins-optional) wired, a driver error during a run stops it immediately.
 - Bluetooth is switched off at boot. Wi-Fi runs on core 0 (next section).
 
 ### Web interface (not yet tested on the rig)
@@ -378,7 +396,7 @@ One self-contained page (HTML, CSS and JavaScript stored in the firmware; no int
 
 **Drivers card.** For each driver: status, when the registers were last read (and whether that was straight after a run), temperature (below 120 °C, or the highest of the 120 / 143 / 150 / 157 °C flags; pre-warning and overtemperature), faults (coil shorts to GND or VM, driver error, charge-pump undervoltage, reset since setup), the EN pin level (should read high, disabled, while idle: this confirms the pull-up), the address read from MS1/MS2 (flagged if it is not 0 for X and 1 for A), DIAG and DIR pin levels, the learned StealthChop tuning (`PWM_OFS_AUTO`, `PWM_GRAD_AUTO`) and the chip version (0x21). Open-load flags are not shown: they are only meaningful while moving in SpreadCycle. `/status` carries the same data as `regs_x` and `regs_a`.
 
-Each button is disabled whenever it cannot act. The page also shows the run state, direction, can rotations done / planned, current rate, driver status for X and A, the Wi-Fi mode and IP, and a timing diagnostic for the last run: the largest gap between consecutive `loop()` passes (in µs) and the peak commanded rate. Use it on the bench to check that Wi-Fi traffic does not disturb the stepping (see [Still to decide or check](#still-to-decide-or-check)).
+Each button is disabled whenever it cannot act. The page also shows the run state, direction, can rotations done / planned, current rate, driver status for X and A, the DIAG fault pins (not wired, none, or which driver stopped the last run), the Wi-Fi mode and IP, and a timing diagnostic for the last run: the largest gap between consecutive `loop()` passes (in µs) and the peak commanded rate. Use it on the bench to check that Wi-Fi traffic does not disturb the stepping (see [Still to decide or check](#still-to-decide-or-check)).
 
 Endpoints (values are validated and clamped on the server; replies are JSON with `ok` or `error`): `GET /`, `GET /status`, `POST /settings` (`speed` in steps/s, `runtime` in ms, `can` = `standard`/`slim`/`time`, `dir` = `fwd`/`rev`, any subset), `POST /start`, `POST /stop`, `POST /reverse`. **Every POST must carry the header `X-CanRoller: 1`**, otherwise it gets `403 {"ok":false,"error":"missing X-CanRoller header"}`; `GET /` and `GET /status` do not need it. The page adds it itself. A custom header forces any cross-origin browser request to do a CORS preflight, which the sketch never answers (it sends no `Access-Control-Allow-*` headers), so another web site cannot start the rig from a visitor's browser. It is not authentication: anyone on the Wi-Fi who sends the header can control the rig. Example:
 
@@ -418,6 +436,7 @@ New firmware can be uploaded from a browser with [ElegantOTA](https://github.com
 - **470 µF across the 12 V input supply (VM and GND)**, after the fuse and E-stop, observing polarity (+ to VM, − to GND) to absorb supply spikes.
 - **12 V and USB can come on in either order:** the firmware retries the driver setup every second while idle.
 - **E-stop during a run** (planned switch): the firmware does not notice the 12 V dropping out, and the drivers restart with default settings when it comes back. Press STOP and wait for idle before releasing the E-stop; the check before the next START reconfigures both drivers.
+- **DIAG fault pins do not replace the E-stop.** They only see a fault the driver reports itself, and only if wired and enabled. Keep the physical E-stop.
 - Check `R_SENSE` against the boards before trusting the motor current setting.
 
 ### Build and flash
@@ -448,6 +467,7 @@ The sketch folder name must match the sketch name (`can-roller-esp32`). On some 
 8. Try fast ramps and the slim can; if the motors skip steps, set `STEALTH_MAX_STEPS_PER_SEC = 0` (SpreadCycle at every speed).
 9. Check the timing diagnostic with the page open on a phone during runs (see "Still to decide or check").
 10. With OTA credentials set: open `/update`, log in, and upload a build; check that the board reboots, the settings are kept, and that the page and `/update` are refused while a run is going (and that a run cannot be started during an update).
+11. If the DIAG fault pins are wired (with the 10 kΩ pull-downs) and `FAULT_PINS_WIRED = true`: check the page shows "none"; start a run and briefly connect one DIAG pin to 3.3 V through 1 kΩ; the run should stop at once and the page should name that driver. Repeat for the other driver, then check that normal runs still finish and align.
 
 The nominal "forward" is DIR = HIGH, as in v7. If the rack runs backwards compared with the Arduino build, swap one coil pair on both motor connectors (or if only one motor runs the wrong way, set `INVERT_SECOND_MOTOR = true`).
 
@@ -468,6 +488,7 @@ The nominal "forward" is DIR = HIGH, as in v7. If the rack runs backwards compar
 | Full parts list (enclosure, connectors, supply rating) | TBD |
 | Fuse rating for two motors at 1.0 A RMS each (the camera boom uses about 3 A for one) | To check |
 | Firmware: detect a 12 V dropout (E-stop) during a run and stop the run | To decide |
+| DIAG fault pins: wire both (with pull-downs), set `FAULT_PINS_WIRED = true`, run the checklist test; confirm the modules in use bring DIAG out and which conditions raise it | To check |
 
 ## Repository contents
 
