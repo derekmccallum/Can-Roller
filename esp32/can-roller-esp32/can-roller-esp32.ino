@@ -107,10 +107,15 @@ const uint8_t TMC_TX_PIN = 17;
 
 // ---- TMC2209 configuration (written over UART) ----
 const bool INVERT_SECOND_MOTOR = false;     // true: set GCONF.shaft on driver A (address 1) to reverse that motor
-// StealthChop (quiet, for filming) when true; SpreadCycle when false.
-// Position alignment is open-loop, so if the motors ever skip steps on fast ramps,
-// switch to SpreadCycle (false) first.
-const bool USE_STEALTHCHOP = true;
+// Chopper mode: StealthChop (quiet, for filming) up to STEALTH_MAX_STEPS_PER_SEC, SpreadCycle above it.
+// On the rig at 12 V, StealthChop hummed and then buzzed above about 7400 steps/s (belts on or off): it controls
+// the coil voltage rather than the current, and near the supply limit it loses current control. SpreadCycle
+// regulates the current (like the DRV8825), so the drivers switch over automatically above this speed.
+//   0                 = SpreadCycle at every speed
+//   >= 9500 (SPEED max) = StealthChop at every speed (the original setting)
+// Only the drivers' chopper changes: step counting and position alignment are unaffected.
+const uint16_t STEALTH_MAX_STEPS_PER_SEC = 7200;
+const bool USE_STEALTHCHOP = STEALTH_MAX_STEPS_PER_SEC > 0;
 
 // MUST BE CHECKED against the sense resistors on the actual modules (0.11 ohm is common, but some are 0.10 or 0.15).
 // A wrong value makes the real motor current differ from TMC_RMS_CURRENT_MA.
@@ -239,6 +244,18 @@ struct WebControl {
   bool otaActive;             // a firmware update is in progress (set by the web side; loop() refuses to start)
 };
 
+// Raw TMC2209 registers read by loop() while idle (decoded on the web side). Read about once a second while
+// idle, and straight after each run ends; never during a run (UART reads block for a few ms each).
+struct DriverDiag {
+  bool valid;                 // all reads passed CRC and IOIN.VERSION was 0x21
+  bool afterRun;              // this reading was taken straight after a run ended
+  uint32_t readMs;            // millis() when read
+  uint32_t ioin;              // IOIN 0x06: pin levels + VERSION
+  uint32_t drvStatus;         // DRV_STATUS 0x6F: temperature, short and open-load flags
+  uint32_t pwmAuto;           // PWM_AUTO 0x72: learned StealthChop offset / gradient
+  uint8_t gstat;              // GSTAT 0x01: reset / drv_err / uv_cp latches (read, not cleared)
+};
+
 struct StatusSnapshot {
   uint32_t seq;               // increments on every publish
   uint8_t state;              // RunState
@@ -258,6 +275,7 @@ struct StatusSnapshot {
   bool diagValid;             // a run has completed since boot
   uint32_t diagMaxGapUs;      // last run: largest gap between loop() passes
   uint16_t diagPeakRate;      // last run: peak commanded rate
+  DriverDiag drv[2];          // last idle register reading, X and A
 };
 
 struct NetInfo {
@@ -612,6 +630,17 @@ static bool verifyDriverRegs(uint8_t i) {
   return true;
 }
 
+// TPWMTHRS for STEALTH_MAX_STEPS_PER_SEC. The driver switches StealthChop -> SpreadCycle when TSTEP < TPWMTHRS.
+// TSTEP is the time between 1/256 microsteps in internal clock cycles (about 12 MHz), and one STEP pulse at
+// MICROSTEPS = 8 is 32 of them: TPWMTHRS = 12,000,000 / (steps/s * 256 / MICROSTEPS). 7200 steps/s -> 52.
+// The internal clock is approximate, so the real switch speed can differ by a few percent.
+static uint32_t tpwmthrsValue() {
+  if (STEALTH_MAX_STEPS_PER_SEC == 0) return 0;                          // SpreadCycle only (en_spreadCycle set)
+  if (STEALTH_MAX_STEPS_PER_SEC >= SPEED_MAX_STEPS_PER_SEC) return 0;    // StealthChop at every speed
+  const uint32_t microstepRate = (uint32_t)STEALTH_MAX_STEPS_PER_SEC * (256U / MICROSTEPS);
+  return (12000000UL + microstepRate / 2) / microstepRate;
+}
+
 // Write the full configuration, clear the GSTAT flags, and confirm it took.
 static bool configureDriver(uint8_t i) {
   TMC2209Stepper& d = *drivers[i];
@@ -622,7 +651,7 @@ static bool configureDriver(uint8_t i) {
   d.en_spreadCycle(!USE_STEALTHCHOP);
   d.shaft(driverInvertShaft[i]);
   d.pwm_autoscale(true);
-  d.TPWMTHRS(0);                     // 0 = no automatic StealthChop -> SpreadCycle switch-over
+  d.TPWMTHRS(tpwmthrsValue());       // StealthChop -> SpreadCycle above STEALTH_MAX_STEPS_PER_SEC (0 = no switch-over)
   d.toff(TMC_TOFF);
   d.blank_time(TMC_BLANK_TIME);
   d.microsteps(MICROSTEPS);
@@ -630,11 +659,13 @@ static bool configureDriver(uint8_t i) {
   d.rms_current(TMC_RMS_CURRENT_MA, TMC_HOLD_MULTIPLIER);
   d.GSTAT(0x07);                     // clear reset / drv_err / uv_cp
 
-  // IHOLD_IRUN cannot be read back, so confirm a write of it was accepted: IFCNT counts good writes.
+  // IHOLD_IRUN and TPWMTHRS cannot be read back, so confirm that a write of each was accepted:
+  // IFCNT counts good writes.
   uint8_t ifcntBefore = d.IFCNT();
   d.IHOLD_IRUN(d.IHOLD_IRUN());
+  d.TPWMTHRS(tpwmthrsValue());
   uint8_t ifcntAfter = d.IFCNT();
-  if ((uint8_t)(ifcntAfter - ifcntBefore) != 1) return false;
+  if ((uint8_t)(ifcntAfter - ifcntBefore) != 2) return false;
 
   if (!verifyDriverRegs(i)) return false;
   if ((d.GSTAT() & GSTAT_RESET) != 0) return false;
@@ -737,6 +768,52 @@ static bool diagLastValid = false;
 static uint32_t diagLastMaxGapUs = 0;
 static uint16_t diagLastPeakRate = 0;
 
+// ---- Driver register panel (read while idle only; shown on the web page) ----
+const uint16_t DRIVER_DIAG_INTERVAL_MS = 1000;
+const uint8_t TMC2209_VERSION = 0x21;
+static DriverDiag driverDiag[2] = {};
+static uint32_t lastDriverDiagMs = 0;
+static bool driverDiagAfterRunPending = false;   // set by diagPass() when a run ends
+
+static void readDriverDiag(uint8_t i, bool afterRun, uint32_t nowMs) {
+  TMC2209Stepper& d = *drivers[i];
+  DriverDiag r = {};
+  r.afterRun = afterRun;
+  r.readMs = nowMs;
+  r.ioin = d.IOIN();
+  bool ok = !d.CRCerror && (uint8_t)(r.ioin >> 24) == TMC2209_VERSION;
+  if (ok) { r.gstat = d.GSTAT();      ok = !d.CRCerror; }
+  if (ok) { r.drvStatus = d.DRV_STATUS(); ok = !d.CRCerror; }
+  if (ok) { r.pwmAuto = d.PWM_AUTO(); ok = !d.CRCerror; }
+  r.valid = ok;
+  driverDiag[i] = r;
+
+  // A driver that stopped answering, or reset since it was configured (12 V removed and restored, e.g. by the
+  // E-stop), needs configuring again: hand it back to serviceDriversIdle(), which keeps EN high and retries.
+  if (!ok) {
+    driverResult[i] = DRV_NO_RESPONSE;
+    driverConfigured[i] = false;
+    driversReady = false;
+  } else if ((r.gstat & GSTAT_RESET) != 0) {
+    driverConfigured[i] = false;
+    driversReady = false;
+  }
+}
+
+// Called from loop() while IDLE, after serviceDriversIdle(). A driver that is known not to answer is skipped
+// (serviceDriversIdle() is already probing it), so a missing 12 V does not cost a read timeout every second.
+static void serviceDriverDiagIdle(uint32_t nowMs) {
+  if (!uartAllowed() || otaBlockStart) return;
+  bool afterRun = driverDiagAfterRunPending;
+  if (!afterRun && nowMs - lastDriverDiagMs < DRIVER_DIAG_INTERVAL_MS) return;
+  driverDiagAfterRunPending = false;
+  lastDriverDiagMs = nowMs;
+  for (uint8_t i = 0; i < 2; i++) {
+    if (driverResult[i] == DRV_NO_RESPONSE) { driverDiag[i].valid = false; continue; }
+    readDriverDiag(i, afterRun, nowMs);
+  }
+}
+
 // Called at the top of every loop() pass. A run lasts from START until the final IDLE (the pause inside a
 // reverse counts as part of the run). Reads micros() only; it does not touch any motion variable.
 static void diagPass() {
@@ -760,6 +837,7 @@ static void diagPass() {
     diagLastValid = true;
     diagLastMaxGapUs = diagMaxGapUs;
     diagLastPeakRate = diagPeakRate;
+    driverDiagAfterRunPending = true;   // read the driver registers on the first idle pass
   }
 }
 
@@ -807,6 +885,8 @@ static void publishStatusIfDue(uint32_t nowMs) {
   s.diagValid = diagLastValid;
   s.diagMaxGapUs = diagLastMaxGapUs;
   s.diagPeakRate = diagLastPeakRate;
+  s.drv[0] = driverDiag[0];
+  s.drv[1] = driverDiag[1];
 
   portENTER_CRITICAL(&sharedMux);
   statusSnap = s;
@@ -1270,13 +1350,24 @@ td{padding:4px 0;border-bottom:1px solid #2c333d}td+td{text-align:right}
 <tr><td>Direction</td><td id="s_dir">-</td></tr>
 <tr><td>Can rotations (done / planned)</td><td id="s_rot">-</td></tr>
 <tr><td>Current rate</td><td id="s_rate">-</td></tr>
-<tr><td>Driver X</td><td id="s_dx">-</td></tr>
-<tr><td>Driver A</td><td id="s_da">-</td></tr>
 <tr><td>Wi-Fi</td><td id="s_net">-</td></tr>
 <tr><td>Last run: largest loop gap</td><td id="s_gap">-</td></tr>
 <tr><td>Last run: peak rate</td><td id="s_peak">-</td></tr>
 </table>
 <div class="sub" id="otaRow" style="display:none"><a id="otaLink" href="/update" style="color:#8ab4f8">Firmware update</a></div></div>
+
+<div class="card"><div class="lbl"><span>DRIVERS (registers read while idle)</span></div><table>
+<tr><td></td><td><b>X</b></td><td><b>A</b></td></tr>
+<tr><td>Status</td><td id="dx_st">-</td><td id="da_st">-</td></tr>
+<tr><td>Reading</td><td id="dx_age">-</td><td id="da_age">-</td></tr>
+<tr><td>Temperature</td><td id="dx_t">-</td><td id="da_t">-</td></tr>
+<tr><td>Faults</td><td id="dx_f">-</td><td id="da_f">-</td></tr>
+<tr><td>EN pin</td><td id="dx_en">-</td><td id="da_en">-</td></tr>
+<tr><td>Address (MS1/MS2)</td><td id="dx_ad">-</td><td id="da_ad">-</td></tr>
+<tr><td>DIAG / DIR pins</td><td id="dx_p">-</td><td id="da_p">-</td></tr>
+<tr><td>StealthChop tuning</td><td id="dx_pw">-</td><td id="da_pw">-</td></tr>
+<tr><td>Chip version</td><td id="dx_v">-</td><td id="da_v">-</td></tr>
+</table><div class="sub">Read about once a second while idle and straight after each run; never during a run.</div></div>
 
 <script>
 var $=function(i){return document.getElementById(i)};
@@ -1325,12 +1416,30 @@ function render(){
   $('s_dir').textContent=s.dir==='fwd'?'forward':'reverse';
   $('s_rot').textContent=s.busy?(s.rot_planned>=0?s.rot_done.toFixed(2)+' / '+s.rot_planned.toFixed(2):s.rot_done.toFixed(2)+' / time-based'):'-';
   $('s_rate').textContent=s.rate+' steps/s';
-  $('s_dx').textContent=s.drv_x;$('s_da').textContent=s.drv_a;
+  regs('dx',s.drv_x,s.regs_x,0);regs('da',s.drv_a,s.regs_a,1);
   $('s_net').textContent=s.net_mode+' '+s.net_ssid+'  '+s.net_ip;
   $('s_gap').textContent=s.diag_valid?s.diag_gap_us+' us':'no run yet';
   $('otaRow').style.display=s.ota_enabled?'block':'none';
   if(s.ota_active)$('state').textContent='UPDATING';
   $('s_peak').textContent=s.diag_valid?s.diag_peak+' steps/s':'no run yet';
+}
+function regs(p,st,r,addr){
+  var set=function(k,t){$(p+'_'+k).textContent=t};
+  set('st',st);
+  if(!r||!r.ok){['age','t','f','en','ad','p','pw','v'].forEach(function(k){set(k,'-')});return}
+  set('age',r.age_s+' s ago'+(r.after_run?' (after run)':''));
+  set('t',r.ot?'OVERTEMP':r.temp?'\u2265 '+r.temp+' \u00b0C':r.otpw?'pre-warning':'below 120 \u00b0C');
+  var f=[];
+  if(r.s2ga)f.push('coil A short to GND');if(r.s2gb)f.push('coil B short to GND');
+  if(r.s2vsa)f.push('coil A short to VM');if(r.s2vsb)f.push('coil B short to VM');
+  if(r.drv_err)f.push('driver error');if(r.uv_cp)f.push('charge pump undervoltage');
+  if(r.reset)f.push('reset since setup');
+  set('f',f.length?f.join(', '):'none');
+  set('en',r.enn?'high (disabled)':'LOW (enabled)');
+  var a=r.ms1+2*r.ms2;set('ad',a+(a===addr?'':' (expected '+addr+')'));
+  set('p','DIAG '+r.diag+', DIR '+r.dirpin);
+  set('pw','offset '+r.ofs+', gradient '+r.grad);
+  set('v','0x'+r.ver.toString(16));
 }
 function offline(){
   $('state').textContent='OFFLINE';
@@ -1403,6 +1512,28 @@ static bool snapIdle(const StatusSnapshot &s) {
   return s.seq != 0 && s.state == IDLE && !s.reversePause && !s.reversing;
 }
 
+// One driver's register reading as JSON (decoded here, on the web side, from the raw registers in the snapshot).
+// Bits: IOIN enn0 ms1 2 ms2 3 diag4 pdn_uart6 step7 spread_en8 dir9 version24-31; DRV_STATUS otpw0 ot1 s2ga2
+// s2gb3 s2vsa4 s2vsb5 t120 8 t143 9 t150 10 t157 11; PWM_AUTO ofs0-7 grad16-23; GSTAT reset0 drv_err1 uv_cp2.
+// Open-load flags (ola/olb) are left out: they are only meaningful while moving in SpreadCycle.
+static int driverDiagJson(char *out, size_t n, const DriverDiag &d, uint32_t nowMs) {
+  if (!d.valid) return snprintf(out, n, "{\"ok\":false}");
+  auto b = [](uint32_t v, uint8_t bit) { return (unsigned)((v >> bit) & 1U); };
+  const uint32_t io = d.ioin, ds = d.drvStatus;
+  unsigned temp = b(ds, 11) ? 157 : b(ds, 10) ? 150 : b(ds, 9) ? 143 : b(ds, 8) ? 120 : 0;   // highest flag set
+  return snprintf(out, n,
+    "{\"ok\":true,\"after_run\":%u,\"age_s\":%lu,\"ver\":%u,"
+    "\"temp\":%u,\"otpw\":%u,\"ot\":%u,\"s2ga\":%u,\"s2gb\":%u,\"s2vsa\":%u,\"s2vsb\":%u,"
+    "\"reset\":%u,\"drv_err\":%u,\"uv_cp\":%u,"
+    "\"enn\":%u,\"ms1\":%u,\"ms2\":%u,\"diag\":%u,\"pdn\":%u,\"step\":%u,\"spread\":%u,\"dirpin\":%u,"
+    "\"ofs\":%u,\"grad\":%u}",
+    d.afterRun ? 1U : 0U, (unsigned long)((nowMs - d.readMs) / 1000UL), (unsigned)(io >> 24),
+    temp, b(ds, 0), b(ds, 1), b(ds, 2), b(ds, 3), b(ds, 4), b(ds, 5),
+    b(d.gstat, 0), b(d.gstat, 1), b(d.gstat, 2),
+    b(io, 0), b(io, 2), b(io, 3), b(io, 4), b(io, 6), b(io, 7), b(io, 8), b(io, 9),
+    (unsigned)(d.pwmAuto & 0xFF), (unsigned)((d.pwmAuto >> 16) & 0xFF));
+}
+
 static void sendStatus(bool ok) {
   StatusSnapshot s;
   webGetStatus(s);
@@ -1419,8 +1550,8 @@ static void sendStatus(bool ok) {
   float rotDone = s.stepsPerCanRev ? (float)s.stepsThisRun / (float)s.stepsPerCanRev : 0.0f;
   float rotPlanned = (s.stepsPerCanRev && s.positionStop) ? (float)s.targetRunSteps / (float)s.stepsPerCanRev : -1.0f;
 
-  char buf[1024];
-  snprintf(buf, sizeof(buf),
+  static char buf[2048];   // web task only; static keeps it off the task stack
+  int len = snprintf(buf, sizeof(buf),
     "{\"ok\":%s,\"state\":\"%s\",\"busy\":%s,\"pause\":%s,\"reversing\":%s,\"stopping\":%s,\"dir\":\"%s\","
     "\"speed\":%u,\"runtime_ms\":%lu,\"can\":\"%s\",\"run_can\":\"%s\","
     "\"rate\":%u,\"steps\":%lu,\"target_steps\":%lu,\"steps_rev\":%lu,"
@@ -1430,7 +1561,7 @@ static void sendStatus(bool ok) {
     "\"can_start\":%s,\"can_stop\":%s,\"can_reverse\":%s,\"can_dir\":%s,"
     "\"diag_valid\":%s,\"diag_gap_us\":%lu,\"diag_peak\":%u,"
     "\"net_mode\":\"%s\",\"net_ssid\":\"%s\",\"net_ip\":\"%s\","
-    "\"ota_enabled\":%s,\"ota_active\":%s,\"web_core\":%u,\"uptime_s\":%lu}",
+    "\"ota_enabled\":%s,\"ota_active\":%s,\"web_core\":%u,\"uptime_s\":%lu,",
     ok ? "true" : "false", runStateName(s.state), busy ? "true" : "false",
     s.reversePause ? "true" : "false", s.reversing ? "true" : "false", s.stopping ? "true" : "false", s.forward ? "fwd" : "rev",
     (unsigned)speed, (unsigned long)runtimeMs, canModeName(can), canModeName(s.canMode),
@@ -1443,6 +1574,15 @@ static void sendStatus(bool ok) {
     netStationMode ? "station" : "SoftAP", netSsid, netIp,
     otaEnabled ? "true" : "false", webOtaActive() ? "true" : "false",
     (unsigned)webCoreId, (unsigned long)(millis() / 1000UL));
+  uint32_t nowMs = millis();
+  for (uint8_t i = 0; i < 2 && len > 0 && (size_t)len < sizeof(buf); i++) {
+    len += snprintf(buf + len, sizeof(buf) - len, "\"%s\":", i == 0 ? "regs_x" : "regs_a");
+    if ((size_t)len >= sizeof(buf)) break;
+    len += driverDiagJson(buf + len, sizeof(buf) - len, s.drv[i], nowMs);
+    if ((size_t)len >= sizeof(buf)) break;
+    len += snprintf(buf + len, sizeof(buf) - len, i == 0 ? "," : "}");
+  }
+  if (len <= 0 || (size_t)len >= sizeof(buf)) { sendError(500, "status too long"); return; }
   sendJson(200, buf);
 }
 
@@ -1812,6 +1952,7 @@ void loop() {
     if (otaBlockStart) disableDrivers();   // EN stays high during a firmware update
     reportNetworkIdle();
     serviceDriversIdle(millis());
+    serviceDriverDiagIdle(millis());
     return;
   }
 

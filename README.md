@@ -346,7 +346,7 @@ Written to both drivers over UART (TMCStepper 0.7.3) at boot and checked again b
 | `pdn_disable` / `mstep_reg_select` | on | PDN_UART pin is the UART line; microsteps come from the register |
 | `I_scale_analog` | off | Current comes from the UART setting, not the VREF pot on the module |
 | `toff` / `blank_time` | 4 / 24 | |
-| Chopper mode | StealthChop (`USE_STEALTHCHOP = true`) | `en_spreadCycle` off, `pwm_autoscale` on, `TPWMTHRS` 0. Quiet, for filming. Position alignment is open-loop, so if the motors ever skip steps on fast ramps, set it to `false` (SpreadCycle) first |
+| Chopper mode | StealthChop up to `STEALTH_MAX_STEPS_PER_SEC` = 7200 steps/s, SpreadCycle above it | `en_spreadCycle` off, `pwm_autoscale` on, `TPWMTHRS` 52 (computed from the constant; the switch speed is approximate because the driver's clock is). StealthChop is quiet for filming, but at 12 V it hummed and then buzzed above about 7400 steps/s on the rig, belts on or off: it controls coil voltage, not current, and runs out of supply voltage there. SpreadCycle regulates the current, like the DRV8825. Set the constant to 0 for SpreadCycle at every speed, or to 9500 or more for StealthChop at every speed. Step counting and position alignment are unaffected |
 | `INVERT_SECOND_MOTOR` | false | See Wiring |
 | STEP pulse | 4 µs | The TMC2209 needs about 100 ns |
 
@@ -359,6 +359,7 @@ The drivers only answer over UART when VM (12 V) is on.
 - Before each START both drivers are checked again. A driver that has reset (`GSTAT.reset`) or lost its settings is reconfigured; if that fails, or a fault flag is set, the run is refused.
 - Problems are reported on Serial (115200 baud), **only while idle**. Nothing is printed and there is no UART traffic during ramp-up, cruise or ramp-down.
 - A START from the web page goes through the same check; if it fails, the page shows the reason and no run starts.
+- While idle, both drivers' registers are read about once a second, and once straight after each run (never during a run). A driver that stops answering, or that has reset since it was configured (12 V removed and restored, for example by the E-stop), is marked not ready and reconfigured by the once-a-second retry, so the page shows it at once instead of at the next START.
 - Bluetooth is switched off at boot. Wi-Fi runs on core 0 (next section).
 
 ### Web interface (not yet tested on the rig)
@@ -374,6 +375,8 @@ One self-contained page (HTML, CSS and JavaScript stored in the firmware; no int
 | START | Only when idle and the drivers are ready; otherwise an error message is returned and shown |
 | STOP | Cancels a run gracefully (ramps down from the current speed), also during the reverse pause |
 | REVERSE NOW | Only while running; same as REVERSE during a run on the Arduino build, except that it is refused while a STOP ramp-down is in progress (`stopping` in `/status`, HTTP 409 "stopping: wait until idle"). v7 would resume the cancelled run, and the resumed run would no longer be position-aligned. The firmware drops the request itself, so a stale page cannot trigger it. REVERSE NOW during the normal planned ramp-down at the end of a run is unchanged from v7 |
+
+**Drivers card.** For each driver: status, when the registers were last read (and whether that was straight after a run), temperature (below 120 °C, or the highest of the 120 / 143 / 150 / 157 °C flags; pre-warning and overtemperature), faults (coil shorts to GND or VM, driver error, charge-pump undervoltage, reset since setup), the EN pin level (should read high, disabled, while idle: this confirms the pull-up), the address read from MS1/MS2 (flagged if it is not 0 for X and 1 for A), DIAG and DIR pin levels, the learned StealthChop tuning (`PWM_OFS_AUTO`, `PWM_GRAD_AUTO`) and the chip version (0x21). Open-load flags are not shown: they are only meaningful while moving in SpreadCycle. `/status` carries the same data as `regs_x` and `regs_a`.
 
 Each button is disabled whenever it cannot act. The page also shows the run state, direction, can rotations done / planned, current rate, driver status for X and A, the Wi-Fi mode and IP, and a timing diagnostic for the last run: the largest gap between consecutive `loop()` passes (in µs) and the peak commanded rate. Use it on the bench to check that Wi-Fi traffic does not disturb the stepping (see [Still to decide or check](#still-to-decide-or-check)).
 
@@ -442,7 +445,7 @@ The sketch folder name must match the sketch name (`can-roller-esp32`). On some 
 5. Run once at low SPEED from the page: check that the direction is correct and that the two motors drive the belts the same way (the second one is mirrored by its mounting).
 6. Check STOP, REVERSE NOW and the direction setting (including during a run, and that Direction is disabled while running), and that the settings are still there after a power cycle.
 7. Check the stops land on a whole can rotation (standard, slim) and that the time-based option still works.
-8. Try fast ramps and the slim can; if the motors skip steps, set `USE_STEALTHCHOP = false`.
+8. Try fast ramps and the slim can; if the motors skip steps, set `STEALTH_MAX_STEPS_PER_SEC = 0` (SpreadCycle at every speed).
 9. Check the timing diagnostic with the page open on a phone during runs (see "Still to decide or check").
 10. With OTA credentials set: open `/update`, log in, and upload a build; check that the board reboots, the settings are kept, and that the page and `/update` are refused while a run is going (and that a run cannot be started during an update).
 
@@ -455,7 +458,7 @@ The nominal "forward" is DIR = HIGH, as in v7. If the rack runs backwards compar
 | `R_SENSE` value of the actual driver boards | To check |
 | Driver address wiring (MS1/MS2) | To check on the rig |
 | Direction on first power-up (both motors) | To check |
-| StealthChop vs SpreadCycle at full speed with the cans | To check |
+| Hybrid chopper: tried at 6000 steps/s on the rig; the change in noise level at the switch-over is audible but tolerable, so the switch was raised to 7200 steps/s to keep more of the range in StealthChop. Still to check at 7200: no hum just below the switch (StealthChop alone began to hum at about 7400 steps/s, and the switch speed is only accurate to a few percent) | To check |
 | Timing diagnostic: with a phone polling the page, run at 9500 steps/s (slim can too) and read the last-run largest loop gap and peak rate on the page. A gap that is large compared with the step period (105 µs at 9500 steps/s) means Wi-Fi is disturbing the stepping | To check |
 | Page works on the phones in use; `canroller.local` resolves (otherwise use the IP) | To check |
 | Station-mode join and fallback to the SoftAP after 10 s | To check |
