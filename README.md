@@ -290,6 +290,7 @@ Each version is a separate sketch in this repo. v7 is the final version for this
 | 1 | Fuse, about 3 A, in the 12 V + line (planned; confirm the rating for two motors) |
 | 1 | E-stop switch, normally closed, in the 12 V + line after the fuse (planned) |
 | 1 | 10 kΩ resistor (EN pull-up to 3.3 V) |
+| 2 | 10 kΩ resistor (optional DIAG X and DIAG A pull-downs to GND) |
 | 1 | 1 kΩ resistor (UART TX) |
 
 There are no pots, buttons, switches or RC filters on the ESP32 build; the controls are on a web page, so a phone, tablet or laptop with Wi-Fi is needed to operate it.
@@ -337,7 +338,7 @@ VIO is 3.3 V from the ESP32, VM is 12 V, and all grounds are common. Because `ms
 
 #### DIAG fault pins (optional)
 
-Each TMC2209 module's DIAG pin can go to its own ESP32 input so a driver error stops the run at once. The wiring diagram does not show these connections yet.
+Each TMC2209 module's DIAG pin can go to its own ESP32 input so a driver error stops the run at once:
 
 - Driver X DIAG to GPIO 34, driver A DIAG to GPIO 35.
 - Fit a 10 kΩ pull-down from each of GPIO 34 and 35 to GND. These pins are input-only and have no internal pull resistor, so without it an unplugged module reads as a random level.
