@@ -349,7 +349,7 @@ The BTT and Fysetc module documentation describes DIAG as going high on a stall 
 
 While a run is active, `loop()` reads both pins on every pass. A pin that stays high for 1 ms (`FAULT_CONFIRM_US`) ends the run immediately: EN goes high, there is no ramp-down (a driver that has raised DIAG has already cut its outputs), and the planned position stop is abandoned, because the can position can no longer be trusted. DIAG is ignored for 50 ms (`FAULT_ARM_MS`) after the drivers are enabled. The reason is printed on Serial and shown on the page, and the next START goes through the usual fault-flag check, which refuses it once and clears the flags.
 
-DIAG is not a detector for the 12 V being cut: what it does when VM disappears is unknown (see [Safety notes](#safety-notes)). DIAG does not detect a missing or disconnected motor either: that is neither a driver error nor a stall, and the open-load flags (`OLA` / `OLB`) are not a DIAG source and are only valid while moving, so a run with a motor unplugged looks normal to the firmware. Not tested on the rig.
+DIAG is not a detector for the 12 V being cut: what it does when VM disappears is unknown (see [Safety notes](#safety-notes)). DIAG does not detect a missing or disconnected motor either: that is neither a driver error nor a stall, and the open-load flags (`OLA` / `OLB`) are not a DIAG source and are only valid while moving, so a run with a motor unplugged looks normal to the firmware. The fault-pin stop has been tested on the rig.
 
 ### Driver settings (chosen, not yet tested on the rig)
 
@@ -479,8 +479,8 @@ The nominal "forward" is DIR = HIGH, as in v7. If the rack runs backwards compar
 | `R_SENSE` value of the actual driver boards | To check |
 | Driver address wiring (MS1/MS2) | To check on the rig |
 | Direction on first power-up (both motors) | To check |
-| Hybrid chopper: tried at 6000 steps/s on the rig; the change in noise level at the switch-over is audible but tolerable, so the switch was raised to 7200 steps/s to keep more of the range in StealthChop. Still to check at 7200: no hum just below the switch (StealthChop alone began to hum at about 7400 steps/s, and the switch speed is only accurate to a few percent) | To check |
-| Timing diagnostic: with a phone polling the page, run at 7000 steps/s (slim can too) and read the last-run largest loop gap and peak rate on the page. A gap that is large compared with the step period (143 µs at 7000 steps/s) means Wi-Fi is disturbing the stepping | To check |
+| Hybrid chopper: tried at 6000 steps/s on the rig; the change in noise level at the switch-over is audible but tolerable, so the switch was raised to 7200 steps/s to keep more of the range in StealthChop. Checked at 7200 on the rig: no hum just below the switch (StealthChop alone began to hum at about 7400 steps/s, and the switch speed is only accurate to a few percent) | Passed |
+| Timing diagnostic: with a phone polling the page, run at 7000 steps/s (slim can too) and read the last-run largest loop gap and peak rate on the page. A gap that is large compared with the step period (143 µs at 7000 steps/s) means Wi-Fi is disturbing the stepping. Passed on the rig | Passed |
 | Page works on the phones in use; `canroller.local` resolves (otherwise use the IP) | To check |
 | Station-mode join and fallback to the SoftAP after 10 s | To check |
 | Settings survive a power cycle and no flash write happens during a run | To check |
@@ -489,7 +489,7 @@ The nominal "forward" is DIR = HIGH, as in v7. If the rack runs backwards compar
 | Full parts list (enclosure, connectors, supply rating) | TBD |
 | Fuse rating for two motors at 1.0 A RMS each (the camera boom uses about 3 A for one) | To check |
 | Firmware: detect a 12 V dropout (E-stop) during a run and stop the run | To decide |
-| DIAG fault pins: pins are wired with pull-downs and `FAULT_PINS_WIRED = true`; run the checklist test; confirm the modules in use bring DIAG out and which conditions raise it | To check |
+| DIAG fault pins: pins are wired with pull-downs and `FAULT_PINS_WIRED = true`; checklist test passed on the rig (the run stops at once and the page names the driver). Which other conditions raise DIAG has not been checked | Passed |
 
 ## Repository contents
 
