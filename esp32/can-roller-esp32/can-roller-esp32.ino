@@ -112,8 +112,9 @@ const uint8_t TMC_TX_PIN = 17;
 // TMC2209 DIAG outputs, one GPIO per driver. DIAG goes high on a driver error (overtemperature shutdown or short
 // circuit); it is cleared by EN going high. GPIO 34 and 35 are input-only and have no strapping or flash role,
 // but also no internal pull resistor: fit an external 10k pull-down from each to GND so an unplugged module reads low.
-// Leave FAULT_PINS_WIRED false until both are wired, otherwise unwired inputs float and could stop runs.
-const bool     FAULT_PINS_WIRED = false;
+// Both DIAG pins are wired with the 10k pull-downs, so this is true. Set it false for a board without them,
+// otherwise unwired inputs float and could stop runs.
+const bool     FAULT_PINS_WIRED = true;
 const uint8_t  FAULT_PIN_X = 34;
 const uint8_t  FAULT_PIN_A = 35;
 const uint32_t FAULT_CONFIRM_US = 1000;   // DIAG must stay high this long (a real fault is latched; a glitch is not)
@@ -126,7 +127,7 @@ const bool INVERT_SECOND_MOTOR = false;     // true: set GCONF.shaft on driver A
 // the coil voltage rather than the current, and near the supply limit it loses current control. SpreadCycle
 // regulates the current (like the DRV8825), so the drivers switch over automatically above this speed.
 //   0                 = SpreadCycle at every speed
-//   >= 9500 (SPEED max) = StealthChop at every speed (the original setting)
+//   >= 7000 (SPEED max) = StealthChop at every speed (the original setting)
 // Only the drivers' chopper changes: step counting and position alignment are unaffected.
 const uint16_t STEALTH_MAX_STEPS_PER_SEC = 7200;
 const bool USE_STEALTHCHOP = STEALTH_MAX_STEPS_PER_SEC > 0;
@@ -160,7 +161,7 @@ const uint32_t MAX_RUNTIME_MS = 10000;  // 10 seconds
 
 // SPEED setpoint range (was the pot mapping in v7)
 const uint16_t SPEED_MIN_STEPS_PER_SEC = 1000;
-const uint16_t SPEED_MAX_STEPS_PER_SEC = 9500;
+const uint16_t SPEED_MAX_STEPS_PER_SEC = 7000;
 
 // Real-time speed reading - NON-BLOCKING
 const uint16_t SPEED_READ_INTERVAL_MS = 100;  // Read the SPEED setpoint every 100ms
@@ -247,7 +248,7 @@ enum CanMode : uint8_t { CAN_STANDARD = 0, CAN_SLIM = 1, CAN_TIME = 2 };
 const uint16_t STATUS_PUBLISH_MS = 100;
 
 struct WebControl {
-  uint16_t speed;             // SPEED setpoint, steps/s, 1000..9500
+  uint16_t speed;             // SPEED setpoint, steps/s, 1000..7000
   uint32_t runtimeMs;         // RUNTIME setting, 3000..10000
   uint8_t canMode;            // CanMode
   bool dirRequestPending;     // one-shot: set the idle direction
@@ -287,6 +288,8 @@ struct StatusSnapshot {
   bool driversReady;
   uint8_t driverResult[2];    // DriverResult for X and A
   uint8_t driverFault;        // bit 0 = X, bit 1 = A: DIAG stopped the last run (cleared when the next run starts)
+  uint8_t faultPinNow;          // bit 0 = GPIO of DIAG X, bit 1 = DIAG A: raw level at the last publish
+  uint8_t faultPinEver;         // same bits: level was seen high on any idle pass since boot (bench test of the wiring)
   bool diagValid;             // a run has completed since boot
   uint32_t diagMaxGapUs;      // last run: largest gap between loop() passes
   uint16_t diagPeakRate;      // last run: peak commanded rate
@@ -318,7 +321,7 @@ NetInfo netInfo = {};
 
 // ---- core 1 side: input sources for the motion code (replace the pots, buttons and switch of v7) ----
 
-// SPEED setpoint, clamped to the v7 SPEED range (1000..9500 steps/s). Called at start and every SPEED_READ_INTERVAL_MS in CRUISE;
+// SPEED setpoint, clamped to the v7 SPEED range (1000..7000 steps/s). Called at start and every SPEED_READ_INTERVAL_MS in CRUISE;
 // the v7 moving average and rate limiter still apply to it.
 uint16_t readSpeedSetpoint() {
   portENTER_CRITICAL(&sharedMux);
@@ -568,6 +571,7 @@ static uint8_t  driverFaultMask = 0;
 static uint32_t faultPinArmMs = 0;
 static uint32_t faultPinSinceUs[2] = { 0, 0 };
 static bool     faultPinHigh[2] = { false, false };
+static uint8_t  faultPinEver = 0;   // idle-pass latch, only for the bench readout on the page
 
 void enableDrivers()  { digitalWrite(EN_PIN, LOW); faultPinArmMs = millis(); }
 void disableDrivers() { digitalWrite(EN_PIN, HIGH); }
@@ -905,6 +909,8 @@ static void publishStatusIfDue(uint32_t nowMs) {
   s.driverResult[0] = (uint8_t)driverResult[0];
   s.driverResult[1] = (uint8_t)driverResult[1];
   s.driverFault = driverFaultMask;
+  s.faultPinNow = FAULT_PINS_WIRED ? (uint8_t)((digitalRead(FAULT_PIN_X) ? 1U : 0U) | (digitalRead(FAULT_PIN_A) ? 2U : 0U)) : 0;
+  s.faultPinEver = faultPinEver;
   s.diagValid = diagLastValid;
   s.diagMaxGapUs = diagLastMaxGapUs;
   s.diagPeakRate = diagLastPeakRate;
@@ -1355,7 +1361,7 @@ td{padding:4px 0;border-bottom:1px solid #2c333d}td+td{text-align:right}
 
 <div class="card">
 <div class="lbl"><span>SPEED</span><b><span id="spdv">-</span> steps/s</b></div>
-<input type="range" id="spd" min="1000" max="9500" step="50" value="2000">
+<input type="range" id="spd" min="1000" max="7000" step="50" value="2000">
 <div class="sub" id="rpm">-</div>
 <div class="lbl" style="margin-top:14px"><span>RUNTIME (next run)</span><b><span id="rtv">-</span> s</b></div>
 <input type="range" id="rt" min="3" max="10" step="0.5" value="8">
@@ -1377,6 +1383,7 @@ td{padding:4px 0;border-bottom:1px solid #2c333d}td+td{text-align:right}
 <tr><td>Current rate</td><td id="s_rate">-</td></tr>
 <tr><td>Wi-Fi</td><td id="s_net">-</td></tr>
 <tr><td>Driver fault pins (DIAG)</td><td id="s_fault">-</td></tr>
+<tr><td>DIAG GPIO 34 / 35 level (now, seen high since boot)</td><td id="s_pins">-</td></tr>
 <tr><td>Last run: largest loop gap</td><td id="s_gap">-</td></tr>
 <tr><td>Last run: peak rate</td><td id="s_peak">-</td></tr>
 </table>
@@ -1445,6 +1452,7 @@ function render(){
   regs('dx',s.drv_x,s.regs_x,0);regs('da',s.drv_a,s.regs_a,1);
   $('s_net').textContent=s.net_mode+' '+s.net_ssid+'  '+s.net_ip;
   $('s_fault').textContent=!s.fault_pins?'not wired':s.fault?('FAULT: driver '+(s.fault===3?'X and A':s.fault===1?'X':'A')+' stopped the last run'):'none';
+  $('s_pins').textContent=!s.fault_pins?'not wired':'X '+(s.pin_now&1)+' ('+(s.pin_ever&1?'seen high':'never')+'), A '+((s.pin_now>>1)&1)+' ('+(s.pin_ever&2?'seen high':'never')+')';
   $('s_gap').textContent=s.diag_valid?s.diag_gap_us+' us':'no run yet';
   $('otaRow').style.display=s.ota_enabled?'block':'none';
   if(s.ota_active)$('state').textContent='UPDATING';
@@ -1584,7 +1592,7 @@ static void sendStatus(bool ok) {
     "\"rate\":%u,\"steps\":%lu,\"target_steps\":%lu,\"steps_rev\":%lu,"
     "\"steps_rev_standard\":%lu,\"steps_rev_slim\":%lu,"
     "\"rot_done\":%.3f,\"rot_planned\":%.3f,"
-    "\"drivers_ready\":%s,\"drv_x\":\"%s\",\"drv_a\":\"%s\",\"fault_pins\":%s,\"fault\":%u,"
+    "\"drivers_ready\":%s,\"drv_x\":\"%s\",\"drv_a\":\"%s\",\"fault_pins\":%s,\"fault\":%u,\"pin_now\":%u,\"pin_ever\":%u,"
     "\"can_start\":%s,\"can_stop\":%s,\"can_reverse\":%s,\"can_dir\":%s,"
     "\"diag_valid\":%s,\"diag_gap_us\":%lu,\"diag_peak\":%u,"
     "\"net_mode\":\"%s\",\"net_ssid\":\"%s\",\"net_ip\":\"%s\","
@@ -1596,7 +1604,7 @@ static void sendStatus(bool ok) {
     (unsigned long)stepsPerCanRev(CAN_DIAMETER_STANDARD_UM), (unsigned long)stepsPerCanRev(CAN_DIAMETER_SLIM_UM),
     (double)rotDone, (double)rotPlanned,
     s.driversReady ? "true" : "false", driverShortText(s.driverResult[0]), driverShortText(s.driverResult[1]),
-    FAULT_PINS_WIRED ? "true" : "false", (unsigned)s.driverFault,
+    FAULT_PINS_WIRED ? "true" : "false", (unsigned)s.driverFault, (unsigned)s.faultPinNow, (unsigned)s.faultPinEver,
     canStart ? "true" : "false", canStop ? "true" : "false", canReverse ? "true" : "false", idle ? "true" : "false",
     s.diagValid ? "true" : "false", (unsigned long)s.diagMaxGapUs, (unsigned)s.diagPeakRate,
     netStationMode ? "station" : "SoftAP", netSsid, netIp,
@@ -2028,6 +2036,10 @@ void loop() {
 
   if (state == IDLE) {
     if (otaBlockStart) disableDrivers();   // EN stays high during a firmware update
+    if (FAULT_PINS_WIRED) {   // idle only: latch any high level so a brief touch on the pin shows on the page
+      if (digitalRead(FAULT_PIN_X)) faultPinEver |= 1U;
+      if (digitalRead(FAULT_PIN_A)) faultPinEver |= 2U;
+    }
     reportNetworkIdle();
     serviceDriversIdle(millis());
     serviceDriverDiagIdle(millis());

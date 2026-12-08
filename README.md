@@ -91,7 +91,7 @@ The behaviour of every control is the same on both platforms; only the way you o
 |---------|---------------------------|---------|----------------|
 | Start / stop | **Idle:** start a run. **Running:** cancel; ramps down smoothly from the current speed and stops (not position-aligned). | One START button that toggles | Separate **START** (idle only) and **STOP** (running, also during the reverse pause) buttons |
 | Reverse | **Idle:** set the direction for the next run. **Running:** ramp down, flip direction, pause 130 ms, ramp back up, then finish the run on a whole-rotation boundary relative to the original START position. | One REVERSE button that does either, depending on state | Direction (Forward / Reverse) chosen on the page, changeable only while idle; separate **REVERSE NOW** button, only while running |
-| SPEED | Cruise step rate, 1000–9500 steps/s. Read continuously during a run (filtered, so it can be adjusted mid-run). | Pot | Slider; also shows the can RPM |
+| SPEED | Cruise step rate, 1000–9500 steps/s (Arduino) or 1000–7000 steps/s (ESP32, limited while it runs 20T pulleys; 30T pulleys are on order). Read continuously during a run (filtered, so it can be adjusted mid-run). | Pot | Slider; also shows the can RPM |
 | RUNTIME | Minimum run time, 3–10 s. Read once when the run starts. | Pot | Slider |
 | CAN SIZE | Standard 400 ml (66.04 mm) and slim 250 ml (53 mm): position-aligned stop. Time-based: stop on elapsed time, no alignment (the v5 behaviour). Read once when the run starts. | 3-position centre-off switch | Selector: Standard 400 ml / Slim 250 ml / Time-based |
 | Saved settings | | Pot and switch positions are the settings | SPEED, RUNTIME, CAN SIZE and direction are saved across power cycles (defaults: 2000 steps/s, 8 s, standard, forward) |
@@ -343,13 +343,13 @@ Each TMC2209 module's DIAG pin can go to its own ESP32 input so a driver error s
 - Driver X DIAG to GPIO 34, driver A DIAG to GPIO 35.
 - Fit a 10 kΩ pull-down from each of GPIO 34 and 35 to GND. These pins are input-only and have no internal pull resistor, so without it an unplugged module reads as a random level.
 - Check that your modules bring DIAG out to a pin. Some do not.
-- In the sketch, set `FAULT_PINS_WIRED = true`. It is `false` by default, so a board with nothing connected behaves as before.
+- In the sketch, `FAULT_PINS_WIRED = true` (enabled now that both pins and pull-downs are fitted). Set it to `false` for a board without them, so nothing floating can stop a run.
 
 The BTT and Fysetc module documentation describes DIAG as going high on a stall or a driver error, and as cleared by EN going high. The sketch does not set up stall detection, so in practice it is the driver error (overtemperature shutdown or short circuit). Whether other conditions, such as charge-pump undervoltage, also raise it has not been checked against the datasheet; the Drivers card flags show the cause after a stop.
 
 While a run is active, `loop()` reads both pins on every pass. A pin that stays high for 1 ms (`FAULT_CONFIRM_US`) ends the run immediately: EN goes high, there is no ramp-down (a driver that has raised DIAG has already cut its outputs), and the planned position stop is abandoned, because the can position can no longer be trusted. DIAG is ignored for 50 ms (`FAULT_ARM_MS`) after the drivers are enabled. The reason is printed on Serial and shown on the page, and the next START goes through the usual fault-flag check, which refuses it once and clears the flags.
 
-DIAG is not a detector for the 12 V being cut: what it does when VM disappears is unknown (see [Safety notes](#safety-notes)). Not tested on the rig.
+DIAG is not a detector for the 12 V being cut: what it does when VM disappears is unknown (see [Safety notes](#safety-notes)). DIAG does not detect a missing or disconnected motor either: that is neither a driver error nor a stall, and the open-load flags (`OLA` / `OLB`) are not a DIAG source and are only valid while moving, so a run with a motor unplugged looks normal to the firmware. Not tested on the rig.
 
 ### Driver settings (chosen, not yet tested on the rig)
 
@@ -387,7 +387,7 @@ One self-contained page (HTML, CSS and JavaScript stored in the firmware; no int
 
 | Control | Behaviour |
 |---------|-----------|
-| SPEED slider, 1000–9500 steps/s | Adjustable during a run (sent at most every 100 ms while dragging, and on release); goes through the v7 filter and rate limiter. Shows the can RPM for the selected can (20T pulleys, 1600 steps/rev, same maths as [Arduino motion figures](#arduino-motion-figures)); "n/a" in time-based mode |
+| SPEED slider, 1000–7000 steps/s | Adjustable during a run (sent at most every 100 ms while dragging, and on release); goes through the v7 filter and rate limiter. Shows the can RPM for the selected can (20T pulleys, 1600 steps/rev, same maths as [Arduino motion figures](#arduino-motion-figures)); "n/a" in time-based mode |
 | RUNTIME slider, 3–10 s | Applies to the next run |
 | CAN SIZE: Standard 400 ml / Slim 250 ml / Time-based | Applies to the next run |
 | Direction: Forward / Reverse | For the next run; can only be changed while idle |
@@ -397,7 +397,7 @@ One self-contained page (HTML, CSS and JavaScript stored in the firmware; no int
 
 **Drivers card.** For each driver: status, when the registers were last read (and whether that was straight after a run), temperature (below 120 °C, or the highest of the 120 / 143 / 150 / 157 °C flags; pre-warning and overtemperature), faults (coil shorts to GND or VM, driver error, charge-pump undervoltage, reset since setup), the EN pin level (should read high, disabled, while idle: this confirms the pull-up), the address read from MS1/MS2 (flagged if it is not 0 for X and 1 for A), DIAG and DIR pin levels, the learned StealthChop tuning (`PWM_OFS_AUTO`, `PWM_GRAD_AUTO`) and the chip version (0x21). Open-load flags are not shown: they are only meaningful while moving in SpreadCycle. `/status` carries the same data as `regs_x` and `regs_a`.
 
-Each button is disabled whenever it cannot act. The page also shows the run state, direction, can rotations done / planned, current rate, driver status for X and A, the DIAG fault pins (not wired, none, or which driver stopped the last run), the Wi-Fi mode and IP, and a timing diagnostic for the last run: the largest gap between consecutive `loop()` passes (in µs) and the peak commanded rate. Use it on the bench to check that Wi-Fi traffic does not disturb the stepping (see [Still to decide or check](#still-to-decide-or-check)).
+Each button is disabled whenever it cannot act. The page also shows the run state, direction, can rotations done / planned, current rate, driver status for X and A, the DIAG fault pins (not wired, none, or which driver stopped the last run), a bench row with the raw GPIO 34 / 35 levels (now, and whether each has been seen high since boot, latched on idle passes so a brief touch of 3.3 V shows), the Wi-Fi mode and IP, and a timing diagnostic for the last run: the largest gap between consecutive `loop()` passes (in µs) and the peak commanded rate. Use it on the bench to check that Wi-Fi traffic does not disturb the stepping (see [Still to decide or check](#still-to-decide-or-check)).
 
 Endpoints (values are validated and clamped on the server; replies are JSON with `ok` or `error`): `GET /`, `GET /status`, `POST /settings` (`speed` in steps/s, `runtime` in ms, `can` = `standard`/`slim`/`time`, `dir` = `fwd`/`rev`, any subset), `POST /start`, `POST /stop`, `POST /reverse`. **Every POST must carry the header `X-CanRoller: 1`**, otherwise it gets `403 {"ok":false,"error":"missing X-CanRoller header"}`; `GET /` and `GET /status` do not need it. The page adds it itself. A custom header forces any cross-origin browser request to do a CORS preflight, which the sketch never answers (it sends no `Access-Control-Allow-*` headers), so another web site cannot start the rig from a visitor's browser. It is not authentication: anyone on the Wi-Fi who sends the header can control the rig. Example:
 
@@ -468,7 +468,7 @@ The sketch folder name must match the sketch name (`can-roller-esp32`). On some 
 8. Try fast ramps and the slim can; if the motors skip steps, set `STEALTH_MAX_STEPS_PER_SEC = 0` (SpreadCycle at every speed).
 9. Check the timing diagnostic with the page open on a phone during runs (see "Still to decide or check").
 10. With OTA credentials set: open `/update`, log in, and upload a build; check that the board reboots, the settings are kept, and that the page and `/update` are refused while a run is going (and that a run cannot be started during an update).
-11. If the DIAG fault pins are wired (with the 10 kΩ pull-downs) and `FAULT_PINS_WIRED = true`: check the page shows "none"; start a run and briefly connect one DIAG pin to 3.3 V through 1 kΩ; the run should stop at once and the page should name that driver. Repeat for the other driver, then check that normal runs still finish and align.
+11. DIAG fault pins (wired with the 10 kΩ pull-downs, `FAULT_PINS_WIRED = true`): check the page shows "none"; start a run and briefly connect one DIAG pin to 3.3 V through 1 kΩ; the run should stop at once and the page should name that driver. Repeat for the other driver, then check that normal runs still finish and align.
 
 The nominal "forward" is DIR = HIGH, as in v7. If the rack runs backwards compared with the Arduino build, swap one coil pair on both motor connectors (or if only one motor runs the wrong way, set `INVERT_SECOND_MOTOR = true`).
 
@@ -480,7 +480,7 @@ The nominal "forward" is DIR = HIGH, as in v7. If the rack runs backwards compar
 | Driver address wiring (MS1/MS2) | To check on the rig |
 | Direction on first power-up (both motors) | To check |
 | Hybrid chopper: tried at 6000 steps/s on the rig; the change in noise level at the switch-over is audible but tolerable, so the switch was raised to 7200 steps/s to keep more of the range in StealthChop. Still to check at 7200: no hum just below the switch (StealthChop alone began to hum at about 7400 steps/s, and the switch speed is only accurate to a few percent) | To check |
-| Timing diagnostic: with a phone polling the page, run at 9500 steps/s (slim can too) and read the last-run largest loop gap and peak rate on the page. A gap that is large compared with the step period (105 µs at 9500 steps/s) means Wi-Fi is disturbing the stepping | To check |
+| Timing diagnostic: with a phone polling the page, run at 7000 steps/s (slim can too) and read the last-run largest loop gap and peak rate on the page. A gap that is large compared with the step period (143 µs at 7000 steps/s) means Wi-Fi is disturbing the stepping | To check |
 | Page works on the phones in use; `canroller.local` resolves (otherwise use the IP) | To check |
 | Station-mode join and fallback to the SoftAP after 10 s | To check |
 | Settings survive a power cycle and no flash write happens during a run | To check |
@@ -489,7 +489,7 @@ The nominal "forward" is DIR = HIGH, as in v7. If the rack runs backwards compar
 | Full parts list (enclosure, connectors, supply rating) | TBD |
 | Fuse rating for two motors at 1.0 A RMS each (the camera boom uses about 3 A for one) | To check |
 | Firmware: detect a 12 V dropout (E-stop) during a run and stop the run | To decide |
-| DIAG fault pins: wire both (with pull-downs), set `FAULT_PINS_WIRED = true`, run the checklist test; confirm the modules in use bring DIAG out and which conditions raise it | To check |
+| DIAG fault pins: pins are wired with pull-downs and `FAULT_PINS_WIRED = true`; run the checklist test; confirm the modules in use bring DIAG out and which conditions raise it | To check |
 
 ## Repository contents
 
