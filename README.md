@@ -48,11 +48,11 @@ Everything in this part is independent of the electronics. The behaviour describ
 
 ### Mechanics
 
-The rack uses two closed-loop GT2 timing belts (2 mm pitch, 6 mm wide) with 20-tooth GT2 pulleys. Belt travel turns the cans (see [Can sizes and motion maths](#can-sizes-and-motion-maths)).
+The rack uses two closed-loop GT2 timing belts (2 mm pitch, 6 mm wide) with GT2 drive pulleys (20-tooth on the legacy Arduino build, 30-tooth on the ESP32 rig). Belt travel turns the cans (see [Can sizes and motion maths](#can-sizes-and-motion-maths)).
 
 | Qty | Part |
 |----:|------|
-| 2 | Machifit GT2 timing pulley, 20 teeth, 5 mm bore, 6 mm belt |
+| 2 | Machifit GT2 timing pulley, 20 teeth, 5 mm bore, 6 mm belt (as built for the Arduino version; the ESP32 rig now uses 30-tooth drive pulleys) |
 | 4 | GT2 idler pulley, 20 teeth |
 | 2 | GT2 closed-loop timing belt, 2 mm pitch, 6 mm wide, 750 teeth (1500 mm) |
 
@@ -64,21 +64,21 @@ The stepper motors, drivers and controller are platform-specific. For the legacy
 
 Cans roll without slipping and are constrained from translating, so can rotation is belt travel divided by can circumference.
 
-| Can size | Diameter | Circumference | Motor revs per can rev (20T pulley) |
-|----------|---------:|--------------:|------------------------------------:|
-| 400 ml standard | 66.04 mm | 207.5 mm | 5.187 |
-| 250 ml slim | 53 mm | 166.5 mm | 4.163 |
+| Can size | Diameter | Circumference | Motor revs per can rev (20T, Arduino) | Motor revs per can rev (30T, ESP32) |
+|----------|---------:|--------------:|------------------------------------:|------------------------------------:|
+| 400 ml standard | 66.04 mm | 207.5 mm | 5.187 | 3.458 |
+| 250 ml slim | 53 mm | 166.5 mm | 4.163 | 2.775 |
 
 ```
-belt travel per motor rev = 2 mm × pulley teeth       = 40 mm (20T) / 48 mm (24T)
+belt travel per motor rev = 2 mm × pulley teeth       = 40 mm (20T) / 48 mm (24T) / 60 mm (30T)
 can circumference         = π × diameter              = 207.5 mm (66.04 mm) / 166.5 mm (53 mm)
 motor revs per can rev    = can circumference / belt travel per motor rev
 steps per can rev         = motor revs per can rev × steps per motor rev
 ```
 
-Position-aligned stops depend on steps per can rev, so the steps per motor rev (motor full steps × microstepping) must match the real driver setting. If you fit 24T pulleys, belt travel per motor rev changes and so does steps per can rev; the v7 sketch has a `PULLEY_TEETH` constant for this.
+Position-aligned stops depend on steps per can rev, so the steps per motor rev (motor full steps × microstepping) must match the real driver setting. If you change the pulleys, belt travel per motor rev changes and so does steps per can rev; both sketches have a `PULLEY_TEETH` constant for this (20 in v7, 30 in the ESP32 sketch).
 
-For the Arduino build (1/8 microstepping, 1600 steps per motor rev, 20T pulleys) this gives 8299 steps per can rev (standard) and 6660 (slim). The ESP32 build is configured for the same 1/8 microstepping (see [ESP32 / TMC2209 (in development)](#esp32--tmc2209-in-development)), so the same figures apply.
+For the Arduino build (1/8 microstepping, 1600 steps per motor rev, 20T pulleys) this gives 8299 steps per can rev (standard) and 6660 (slim). The ESP32 build uses the same 1/8 microstepping (see [ESP32 / TMC2209 (in development)](#esp32--tmc2209-in-development)) but 30T pulleys, which gives 5533 steps per can rev (standard) and 4440 (slim). The v7 step constants for ramps and speed range carry over; the steps-per-can-rev figures do not.
 
 ### Controls
 
@@ -91,7 +91,7 @@ The behaviour of every control is the same on both platforms; only the way you o
 |---------|---------------------------|---------|----------------|
 | Start / stop | **Idle:** start a run. **Running:** cancel; ramps down smoothly from the current speed and stops (not position-aligned). | One START button that toggles | Separate **START** (idle only) and **STOP** (running, also during the reverse pause) buttons |
 | Reverse | **Idle:** set the direction for the next run. **Running:** ramp down, flip direction, pause 130 ms, ramp back up, then finish the run on a whole-rotation boundary relative to the original START position. | One REVERSE button that does either, depending on state | Direction (Forward / Reverse) chosen on the page, changeable only while idle; separate **REVERSE NOW** button, only while running |
-| SPEED | Cruise step rate, 1000–9500 steps/s (Arduino) or 1000–7000 steps/s (ESP32, limited while it runs 20T pulleys; 30T pulleys are on order). Read continuously during a run (filtered, so it can be adjusted mid-run). | Pot | Slider; also shows the can RPM |
+| SPEED | Cruise step rate, 1000–9500 steps/s (Arduino) or 1000–7000 steps/s (ESP32; this cap was set while the rig had 20T pulleys and has not been revisited for 30T). Read continuously during a run (filtered, so it can be adjusted mid-run). | Pot | Slider; also shows the can RPM |
 | RUNTIME | Minimum run time, 3–10 s. Read once when the run starts. | Pot | Slider |
 | CAN SIZE | Standard 400 ml (66.04 mm) and slim 250 ml (53 mm): position-aligned stop. Time-based: stop on elapsed time, no alignment (the v5 behaviour). Read once when the run starts. | 3-position centre-off switch | Selector: Standard 400 ml / Slim 250 ml / Time-based |
 | Saved settings | | Pot and switch positions are the settings | SPEED, RUNTIME, CAN SIZE and direction are saved across power cycles (defaults: 2000 steps/s, 8 s, standard, forward) |
@@ -179,7 +179,7 @@ can circumference    = π × diameter               = 207.5 mm (66.04 mm) / 166.
 can rev/s            = belt speed / can circumference
 ```
 
-The sketch uses `PULLEY_TEETH = 20`. If you fit 24T pulleys, update that constant, as the position-aligned stop depends on it.
+The v7 sketch uses `PULLEY_TEETH = 20`; the ESP32 sketch uses `PULLEY_TEETH = 30`. If you change the pulleys, update that constant, as the position-aligned stop depends on it. The ESP32 SPEED slider stops at 7000 steps/s, which with 30T is 75.9 RPM (standard) / 94.6 RPM (slim), 262.5 mm/s of belt speed.
 
 Resulting can speeds across the SPEED range:
 
@@ -187,6 +187,8 @@ Resulting can speeds across the SPEED range:
 |--------|-----|--------------|--------------|
 | 20T | 66.04 mm standard | 7.2 RPM (8.30 s/rev) | 68.7 RPM (0.87 s/rev) |
 | 20T | 53 mm slim | 9.0 RPM (6.66 s/rev) | 85.6 RPM (0.70 s/rev) |
+| 30T (ESP32) | 66.04 mm standard | 10.8 RPM (5.53 s/rev) | 103.0 RPM (0.58 s/rev) |
+| 30T (ESP32) | 53 mm slim | 13.5 RPM (4.44 s/rev) | 128.4 RPM (0.47 s/rev) |
 | 24T | 66.04 mm standard | 8.7 RPM (6.92 s/rev) | 82.4 RPM (0.73 s/rev) |
 | 24T | 53 mm slim | 10.8 RPM (5.55 s/rev) | 102.7 RPM (0.58 s/rev) |
 
@@ -285,6 +287,9 @@ Each version is a separate sketch in this repo. v7 is the final version for this
 | 1 | ESP32 DevKit: 30-pin, CH340 USB-serial, USB-C (classic ESP32-WROOM-32, the same board as the camera-boom driver); FQBN `esp32:esp32:esp32`. Powered from USB, not from the 12 V brick |
 | 2 | TMC2209 stepper driver modules |
 | 2 | HANPOSE 17HS4401-S NEMA 17 stepper motor (1.7 A), same as the legacy build |
+| 2 | GT2 timing pulley, 30 teeth, for 6 mm belt (drive pulleys; replace the 20-tooth ones in [Mechanics](#mechanics)) |
+| 4 | GT2 idler pulley, 20 teeth (unchanged) |
+| 2 | GT2 closed-loop timing belt, 2 mm pitch, 6 mm wide, 750 teeth (1500 mm) (unchanged) |
 | 1 | 12 V DC brick for the motors (VM); check its label for voltage, current and polarity before connecting |
 | 1 | 470 µF electrolytic capacitor, rated above 25 V, across the 12 V input supply (VM and GND, after the fuse and E-stop) |
 | 1 | Fuse, about 3 A, in the 12 V + line (planned; confirm the rating for two motors) |
@@ -295,7 +300,7 @@ Each version is a separate sketch in this repo. v7 is the final version for this
 
 There are no pots, buttons, switches or RC filters on the ESP32 build; the controls are on a web page, so a phone, tablet or laptop with Wi-Fi is needed to operate it.
 
-The timing pulleys, idlers and belts are listed under [Mechanics](#mechanics).
+The ESP32 rig uses the 30-tooth drive pulleys listed above; the shared [Mechanics](#mechanics) table still shows the 20-tooth pulley as built for the Arduino version.
 
 ### Pin map (chosen, not yet tested on the rig)
 
@@ -360,7 +365,7 @@ Written to both drivers over UART (TMCStepper 0.7.3) at boot and checked again b
 | `R_SENSE` | 0.11 Ω | Common on TMC2209 modules; **must be checked** on the actual boards, as it sets the real motor current |
 | Run current | 1000 mA RMS (about 1.41 A peak) | Matches the old DRV8825 Vref setting; motor is rated 1.7 A |
 | Hold current | 50 % of run current | Drivers are disabled (EN high) between runs anyway |
-| Microsteps | 8, interpolation on | Keeps 1600 steps/rev, so every v7 step constant stays valid (8299 steps per can rev standard, 6660 slim) |
+| Microsteps | 8, interpolation on | Keeps 1600 steps/rev, so every v7 step constant stays valid (5533 steps per can rev standard, 4440 slim with the 30T pulleys; 8299 / 6660 with 20T) |
 | `pdn_disable` / `mstep_reg_select` | on | PDN_UART pin is the UART line; microsteps come from the register |
 | `I_scale_analog` | off | Current comes from the UART setting, not the VREF pot on the module |
 | `toff` / `blank_time` | 4 / 24 | |
@@ -387,7 +392,7 @@ One self-contained page (HTML, CSS and JavaScript stored in the firmware; no int
 
 | Control | Behaviour |
 |---------|-----------|
-| SPEED slider, 1000–7000 steps/s | Adjustable during a run (sent at most every 100 ms while dragging, and on release); goes through the v7 filter and rate limiter. Shows the can RPM for the selected can (20T pulleys, 1600 steps/rev, same maths as [Arduino motion figures](#arduino-motion-figures)); "n/a" in time-based mode |
+| SPEED slider, 1000–7000 steps/s | Adjustable during a run (sent at most every 100 ms while dragging, and on release); goes through the v7 filter and rate limiter. Shows the can RPM for the selected can (30T pulleys, 1600 steps/rev: about 10.8 RPM per 1000 steps/s standard, 13.5 slim; same maths as [Arduino motion figures](#arduino-motion-figures), computed from the steps-per-can-rev values the sketch reports); "n/a" in time-based mode |
 | RUNTIME slider, 3–10 s | Applies to the next run |
 | CAN SIZE: Standard 400 ml / Slim 250 ml / Time-based | Applies to the next run |
 | Direction: Forward / Reverse | For the next run; can only be changed while idle |
