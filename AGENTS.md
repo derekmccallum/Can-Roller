@@ -1,10 +1,10 @@
 # Can-Roller
 
-Device to roll up to 12 drink cans in unison for filming. It is moving from an Arduino Uno platform (legacy, frozen) to an ESP32 + TMC2209 platform (current, in development).
+Device to roll up to 12 drink cans in unison for filming. It is moving from an Arduino Uno platform (legacy, frozen) to an ESP32 + TMC2209 platform (current).
 
 ## Active work
 
-**The active work is the ESP32 / TMC2209 port, in `esp32/can-roller-esp32/can-roller-esp32.ino`** (single-file Arduino sketch; the folder name must match the sketch name). It is a port of `can-roller-v7.ino` with **no physical controls**: everything is controlled from a web page served by the ESP32. It compiles, but it is **not yet tested on the rig**. It must match the behaviour described under [Reference behaviour (both platforms)](#reference-behaviour-both-platforms).
+**The active work is the ESP32 / TMC2209 port, in `esp32/can-roller-esp32/can-roller-esp32.ino`** (single-file Arduino sketch; the folder name must match the sketch name). It is a port of `can-roller-v7.ino` with **no physical controls**: everything is controlled from a web page served by the ESP32. It compiles and **tests OK on the rig** (30T pulleys). It must match the behaviour described under [Reference behaviour (both platforms)](#reference-behaviour-both-platforms).
 
 **The ESP32 sketch keeps v7's motion logic unchanged** (state machine, DDS stepping, step/position counting, `alignedTargetSteps()`, `remainingAlignedStopSteps()`, `ensureRampRoomAfterReverse()`, the `MAX_RAMP_STEPS` cruise gate, the ramp-down start-rate cap, reverse flow, cancel, time-based mode, filtering, rate limiting and all timing/range constants). Only the platform layer and the input sources differ: pins, driver enable, TMC2209 UART setup and driver checks, and the web page that replaces the buttons, pots and CAN SIZE switch (SPEED/RUNTIME/CAN SIZE are web setpoints, START/STOP/REVERSE are one-shot web request flags consumed at the places where v7 read the buttons). v7's host-simulation results carry over only while that logic stays identical, so if a change to ramp, gate, reverse or counting logic seems necessary, stop and ask first, and re-run a host-side simulation afterwards.
 
@@ -38,7 +38,7 @@ No build system (no PlatformIO, Makefile, or CI). Open `.ino` files directly in 
 | Slave link | Jumper A→X on CNC shield (A_STEP/A_DIR electrically tied to X_STEP/X_DIR; code drives X only) |
 | Inputs | START (A0, INPUT_PULLUP), REVERSE (A1, INPUT_PULLUP), SPEED pot (A2), RUNTIME pot (A3), CAN SIZE 3-position switch (A4/A5, INPUT_PULLUP). Arduino only; the RC filter schematic `pot-filter.png` belongs to this build only |
 
-### ESP32 / TMC2209 (current, in development; chosen, not yet tested on the rig)
+### ESP32 / TMC2209 (current; tests OK on the rig)
 
 | Component | Detail |
 |---|---|
